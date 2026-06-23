@@ -31,7 +31,7 @@ tests/                   # Vitest, mirrors src/
 
 ## Git workflow
 
-- Feature branches per OpenSpec change (e.g. `002-paddle-and-ball`)
+- Feature branches per OpenSpec change (e.g. `feature/002-paddle-and-ball`)
 - Conventional commits, small and focused
 - One change archived before starting the next
 
