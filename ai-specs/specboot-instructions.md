@@ -178,7 +178,7 @@ Workflow reference image:
 
 ### Issue tracking: GitHub Issues
 
-This project anchors changes on **GitHub Issues** (not Jira). The `enrich-us` skill reads issues via the `gh` CLI (`gh issue view <n> --comments`) or the GitHub MCP server, and writes the enriched story back as a comment plus a `refined` label.
+This project anchors changes on **GitHub Issues** (not Jira). The `enrich-us` skill reads issues via the `gh` CLI (`gh issue view <n> --comments`) or the GitHub MCP server, and writes the enriched story back as a comment plus an `enriched` label.
 
 MCP integrations:
 
