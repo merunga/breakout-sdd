@@ -55,3 +55,42 @@
 
 - [x] 9.1 Update `docs/development_guide.md` if setup/run/build/test instructions changed during implementation
 - [x] 9.2 Update `docs/frontend-standards.md` if the realized project structure or scene contract differs from the documented layout (verified: realized layout matches the documented structure exactly — no change needed)
+
+<!-- Scope expansion: code-quality (Prettier + ESLint) and deployment (GitHub Pages). -->
+
+## 10. Code quality: Prettier + ESLint
+
+- [x] 10.1 Add devDeps `prettier`, `eslint`, `typescript-eslint`, `eslint-config-prettier` to `package.json`
+- [x] 10.2 Add scripts: `lint` (`eslint .`), `lint:fix` (`eslint . --fix`), `format` (`prettier --write .`), `format:check` (`prettier --check .`)
+- [x] 10.3 Create `.prettierrc.json` and `.prettierignore` (ignore `node_modules`, `dist`, `coverage`)
+- [x] 10.4 Create `eslint.config.js` (flat config): typescript-eslint recommended + `eslint-config-prettier`, enforcing no-`any` / no-non-null on `src/` and `tests/`
+- [x] 10.5 Run `npm install`, then `npm run format` once to normalize existing files
+
+## 11. Deployment: GitHub Pages
+
+- [x] 11.1 Set a production-only `base` of `/<repo>/` in `vite.config.ts` (dev unaffected)
+- [x] 11.2 Create `.github/workflows/deploy.yml`: build + publish `dist/` to Pages via the official actions, with `pages: write` + `id-token: write`, a `github-pages` environment, and a concurrency group
+- [x] 11.3 Configure triggers: `push` to `main` AND `workflow_dispatch`
+
+## 12. CI integration
+
+- [x] 12.1 Add `Format check` (`npm run format:check`) and `Lint` (`npm run lint`) steps to `.github/workflows/ci.yml`
+
+## 13. Run Quality Gates (MANDATORY — AGENT MUST EXECUTE)
+
+- [x] 13.1 Run `npm run format:check` and confirm it passes
+- [x] 13.2 Run `npm run lint` and confirm zero errors
+- [x] 13.3 Run full suite `npm test` and confirm green
+- [x] 13.4 Run `npm run build` (with the new `base`); confirm zero TypeScript errors
+
+## 14. Browser Verification with Playwright MCP (MANDATORY — AGENT MUST EXECUTE)
+
+- [x] 14.1 Start the dev server (`npm run dev`) and `browser_navigate` to the local URL
+- [x] 14.2 Confirm the 800x600 canvas still renders (the `base` change must not break local dev)
+- [x] 14.3 Capture a snapshot evidencing the rendered canvas; close the browser session
+- [ ] 14.4 After merge + Pages enablement: load the project-pages URL and confirm the canvas renders (noted as a post-merge check; cannot run pre-merge)
+
+## 15. Update Technical Documentation (MANDATORY)
+
+- [x] 15.1 Update `docs/development_guide.md`: document `lint`/`lint:fix`/`format`/`format:check` commands and the GitHub Pages deploy flow (triggers + URL)
+- [x] 15.2 Update `docs/frontend-standards.md` if the realized lint/format conventions add to the documented rules

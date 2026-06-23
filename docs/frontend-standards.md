@@ -22,6 +22,7 @@ tests/                   # Vitest, mirrors src/
 - **Scenes are thin**: wire input/physics/rendering, delegate logic to objects and systems.
 - **One scene per file**, named `XxxScene`.
 - **Events over coupling**: scenes communicate via the Phaser event emitter (`this.events` / registry), never direct references.
+- **Lint and format are enforced.** Prettier (`.prettierrc.json`) owns formatting; ESLint (flat config, `eslint.config.js`) lints `src/` and `tests/` and enforces the no-`any` / no-non-null rules above. Run `npm run lint` and `npm run format:check` before committing — CI fails on violations. See [development_guide.md](./development_guide.md).
 
 ## Testing
 

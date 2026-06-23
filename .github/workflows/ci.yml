@@ -28,9 +28,14 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Format check
+        run: npm run format:check
+
+      - name: Lint
+        run: npm run lint
+
       # Static check: strict type-check with no emit. `npm run build` also runs
       # tsc, but doing it as its own step makes type errors obvious in the log.
-      # TODO: add ESLint + Prettier checks once they are configured in the repo.
       - name: Type-check
         run: npx tsc --noEmit
 
