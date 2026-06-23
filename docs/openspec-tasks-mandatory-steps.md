@@ -161,9 +161,9 @@ This rule applies when:
 ## 7. Enforcement
 
 A `PreToolUse` hook ([ai-specs/scripts/verify_browser_pass.sh](../ai-specs/scripts/verify_browser_pass.sh),
-wired in `.claude/settings.json`) **blocks `git commit`** on a `feature/<change-id>` branch when
-the change's `tasks.md` has a "Browser Verification" section with any unchecked (`[ ]`) item. It
-no-ops for non-`feature/` branches, changes with no matching `tasks.md`, and changes whose
+wired in `.claude/settings.json`) **blocks `git commit`** on a `feature/<change-id>` branch (or the
+`feat/<change-id>` shorthand) when the change's `tasks.md` has a "Browser Verification" section with
+any unchecked (`[ ]`) item. It no-ops for branches outside that convention, changes with no matching `tasks.md`, and changes whose
 `tasks.md` has no "Browser Verification" section (treated as non-user-facing).
 
 **Limitation (honest):** the hook checks that the agent marked the browser-verification boxes

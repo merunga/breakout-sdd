@@ -32,13 +32,15 @@ case "$command" in
 esac
 
 # --- 2. Resolve the active change from the branch name ------------------------
-# Convention: feature/<change-id>  ->  openspec/changes/<change-id>/
+# Convention: feature/<change-id> (or the feat/<change-id> shorthand)
+#             -> openspec/changes/<change-id>/
 repo_root="$(git rev-parse --show-toplevel 2>/dev/null || true)"
 [ -n "$repo_root" ] || exit 0
 
 branch="$(git -C "$repo_root" branch --show-current 2>/dev/null || true)"
 case "$branch" in
   feature/*) change_id="${branch#feature/}" ;;
+  feat/*)    change_id="${branch#feat/}" ;;
   *) exit 0 ;;   # not a change branch -> nothing to enforce
 esac
 
