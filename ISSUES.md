@@ -1,48 +1,55 @@
 # GitHub Issues (demo)
 
-Crea estos issues en el repo (`gh issue create --title "..." --body "..."`) y úsalos como punto de entrada de cada cambio con `/enrich-us <n>`. Están escritos a propósito como user stories de alto nivel: el detalle fino (velocidades, ángulos, puntos por fila) vive en `docs/game-design.md`, y el momento "wow" de la demo es ver al agente cruzar ambas fuentes al generar la spec.
+Create these issues in the repo (`gh issue create --title "..." --body "..."`) and use them as
+the entry point for each change with `/enrich-us <n>`. They are written deliberately as
+high-level user stories: the fine detail (speeds, angles, points per row) lives in
+[docs/game-design.md](docs/game-design.md), and the "wow" moment of the demo is watching the
+agent cross both sources when generating the spec.
 
 ---
 
-## #1 — Scaffold del proyecto
+## #1 — Project scaffold
 
-Como desarrollador quiero un proyecto base con TypeScript, Phaser 3 y Vite funcionando, para poder construir el juego sobre una base sólida.
+As a developer I want a base project with TypeScript, Phaser 3 and Vite working, so I can build
+the game on a solid foundation.
 
-- Canvas de 800x600 renderizando
-- Esqueleto de escenas (Boot, Game, UI)
-- Testing configurado con Vitest
-- `npm run dev`, `npm test` y `npm run build` funcionan
+- 800x600 canvas rendering
+- Scene skeleton (Boot, Game, UI)
+- Testing configured with Vitest
+- `npm run dev`, `npm test` and `npm run build` all work
 
-## #2 — Paleta y bola
+## #2 — Paddle and ball
 
-Como jugador quiero controlar una paleta y lanzar una bola que rebote, para tener la mecánica base del juego.
+As a player I want to control a paddle and launch a ball that bounces, so I have the core
+mechanic of the game.
 
-- Paleta controlable con teclado y ratón, limitada al canvas
-- Bola que rebota en paredes y paleta
-- El ángulo de rebote depende de dónde golpea la paleta
-- Si la bola sale por abajo, se pierde y se reinicia sobre la paleta
+- Paddle controllable with keyboard and mouse, clamped to the canvas
+- Ball that bounces off walls and the paddle
+- Bounce angle depends on where the ball hits the paddle
+- If the ball exits below, it is lost and resets on the paddle
 
-## #3 — Ladrillos
+## #3 — Bricks
 
-Como jugador quiero una cuadrícula de ladrillos que se destruyen al golpearlos, para tener un objetivo en el juego.
+As a player I want a grid of bricks that are destroyed when hit, so I have an objective in the
+game.
 
-- Cuadrícula de 8x5 con colores por fila
-- La bola destruye ladrillos al colisionar
-- Al destruir todos los ladrillos, el jugador gana
+- 8x5 grid with a distinct color per row
+- The ball destroys bricks on collision
+- Destroying all bricks means the player wins
 
-## #4 — Puntuación y vidas
+## #4 — Score and lives
 
-Como jugador quiero ver mi puntuación y vidas, para saber cómo voy y cuándo pierdo.
+As a player I want to see my score and lives, so I know how I'm doing and when I lose.
 
-- HUD con puntos y vidas
-- Cada fila de ladrillos otorga puntos distintos
-- 3 vidas; al perder la bola se resta una
-- Pantallas de game over y victoria con reinicio
+- HUD with score and lives
+- Each brick row awards different points
+- 3 lives; losing the ball subtracts one
+- Game over and victory screens with restart
 
-## #5 — Power-ups (ejercicio para la audiencia)
+## #5 — Power-ups (exercise for the audience)
 
-Como jugador quiero que algunos ladrillos suelten power-ups, para añadir variedad a las partidas.
+As a player I want some bricks to drop power-ups, to add variety to the matches.
 
-- Al menos 2 power-ups (ej.: paleta ancha, multibola)
-- Caen desde el ladrillo destruido y se recogen con la paleta
-- Efecto temporal con indicador visual
+- At least 2 power-ups (e.g. wide paddle, multiball)
+- They fall from the destroyed brick and are caught with the paddle
+- Temporary effect with a visual indicator

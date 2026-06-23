@@ -6,8 +6,18 @@ alwaysApply: true
 # Rules and Patterns for documentation and AI specs
 
 ## Introduction
-Technical documentation applies to all the documentation relative to the project, such as the data model, README, API specs, and other MD docs that describe how the project is structured, runs, and operates.
-AI specs refers to the documents that explain AI agents how to behave, document, plan, code, etc, which includes team agreements, standards and conventions.
+Technical documentation applies to all the documentation relative to the project — the README, the development guide, the game-design doc, and other MD docs that describe how the project is structured, runs, and operates. This is a frontend-only Phaser game: there is no data model or API spec; [game-design.md](./game-design.md) is the single source of truth for game rules and entities, replacing them.
+AI specs refers to the documents that explain AI agents how to behave, document, plan, code, etc, which includes team agreements, standards and conventions (the `*-standards.md` files and the contents of `ai-specs/`).
+
+### Documentation map (source of truth)
+
+| Doc | Owns |
+|---|---|
+| [base-standards.md](./base-standards.md) | Core dev rules, language policy, OpenSpec/agent conventions |
+| [frontend-standards.md](./frontend-standards.md) | Project structure, Phaser/Vite/Vitest conventions, git workflow |
+| [game-design.md](./game-design.md) | Game rules, entities, scoring, lives, scenes (gameplay source of truth) |
+| [development_guide.md](./development_guide.md) | Setup, run, build and test instructions |
+| [openspec-tasks-mandatory-steps.md](./openspec-tasks-mandatory-steps.md) | Mandatory steps when authoring/implementing `tasks.md` |
 
 ## General rules
 - ALWAYS WRITE IN ENGLISH, including comments and any explanation in the files. This applies both to creating new documentation and updating existing one, and it also applies to documentation within the code (comments, explanations of functions or fields, etc.).
@@ -20,9 +30,9 @@ Before making any commit or git push, or if you're asked to document a commit, y
 When updating documentation, I will:
 1. Review all recent changes in the codebase
 2. Identify which documentation files need updates based on the changes. Some clear examples:
-   - For game rule or entity changes: Update docs/game-design.md
-   - For scene/event contract changes: Update docs/game-design.md
-   - For changes in libraries, database migrations, or anything that changes the installation process, update *-standards.md
+   - For game rule, entity, scoring or lives changes: update docs/game-design.md
+   - For scene/event-contract or project-structure changes: update docs/frontend-standards.md (and docs/game-design.md if a scene responsibility changes)
+   - For changes in libraries, build config, or anything that changes the setup/run process: update the relevant *-standards.md and docs/development_guide.md
 3. Update each affected documentation file in English, maintaining consistency with existing documentation
 4. Ensure all documentation is properly formatted and follows the established structure
 5. Verify that all changes are accurately reflected in the documentation

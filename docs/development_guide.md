@@ -1,153 +1,100 @@
 # Development Guide
 
-This guide provides step-by-step instructions for setting up the development environment and running tests for the LTI ATS system.
+Setup, run, and test instructions for **spec-breaker** — a Breakout-style web game built with
+TypeScript + Phaser 3 + Vite, driven by spec-driven development (see [README](../README.md)).
 
-## 🚀 Setup Instructions
+This is a frontend-only project: no backend, database, or API. Game rules live in
+[game-design.md](./game-design.md); conventions in [frontend-standards.md](./frontend-standards.md).
 
-### Prerequisites
+## Prerequisites
 
-Ensure you have the following installed:
-- **Node.js** (v16 or higher)
-- **npm** (v8 or higher)
-- **Docker** and **Docker Compose**
+- **Node.js** (v18 or higher)
+- **npm** (v9 or higher)
 - **Git**
+- An AI coding agent (OpenCode, Claude Code, Cursor, Copilot or Gemini) — optional, for the SDD workflow
+- **OpenSpec** for the spec workflow: `npm install -g @fission-ai/openspec@latest`
 
-### 1. Clone the Repository
-
-```bash
-git clone git@github.com:LIDR-academy/AI4Devs-LTI-extended.git
-cd AI4Devs-LTI-extended
-```
-
-### 2. Environment Configuration
-
-Create environment files for both backend and frontend:
-
-**Backend Environment** (`backend/.env`):
-```env
-# Database Configuration
-DB_HOST=localhost
-DB_PORT=5432
-DB_USER=LTIdbUser
-DB_PASSWORD=D1ymf8wyQEGthFR1E9xhCq
-DB_NAME=LTIdb
-
-# Application Configuration
-PORT=3000
-NODE_ENV=development
-
-# Prisma Database URL
-DATABASE_URL="postgresql://LTIdbUser:D1ymf8wyQEGthFR1E9xhCq@localhost:5432/LTIdb"
-```
-
-**Frontend Environment** (`frontend/.env`):
-```env
-REACT_APP_API_URL=http://localhost:3000
-```
-
-### 3. Database Setup (PostgreSQL with Docker)
-
-Start the PostgreSQL database using Docker Compose:
+## 1. Clone and install
 
 ```bash
-# Start PostgreSQL container
-docker-compose up -d
-
-# Verify the database is running
-docker-compose ps
-```
-
-The PostgreSQL database will be available at:
-- **Host**: `localhost`
-- **Port**: `5432`
-- **Database**: `LTIdb`
-- **Username**: `LTIdbUser`
-- **Password**: `D1ymf8wyQEGthFR1E9xhCq`
-
-### 4. Backend Setup
-
-```bash
-# Navigate to backend directory
-cd backend
-
-# Install dependencies
+git clone <repo-url>
+cd spec-breaker
 npm install
+```
 
-# Generate Prisma client
-npm run prisma:generate
+> Note: the `src/` and build tooling are produced by the `001-project-scaffold` change.
+> On a fresh clone before that change is applied, `npm install` only resolves the
+> dependencies declared so far. Run the scaffold change first (see the SDD workflow below).
 
-# Run database migrations
-npx prisma migrate deploy
+## 2. Run the game
 
-# (Optional) Seed the database with sample data
-npx prisma db seed
-
-# Start the development server
+```bash
+# Start the Vite dev server (hot reload)
 npm run dev
 ```
 
-The backend API will be available at `http://localhost:3000`
+The game is served at `http://localhost:5173` (Vite default) and renders an 800x600 canvas
+scaled to fit (Phaser `Scale.FIT`).
 
-### 5. Frontend Setup
+## 3. Build
 
 ```bash
-# Navigate to frontend directory (from project root)
-cd frontend
+# Type-check and produce a production build in dist/
+npm run build
 
-# Install dependencies
-npm install
-
-# Start the development server
-npm start
+# Preview the production build locally
+npm run preview
 ```
 
-The frontend application will be available at `http://localhost:3001`
+The build MUST succeed with no TypeScript errors (strict mode, no `any`).
 
-### 6. Cypress Testing Suite Setup
+## 4. Testing
 
-```bash
-# From the frontend directory
-cd frontend
-
-# Install Cypress (if not already installed)
-npm install
-
-# Open Cypress Test Runner (Interactive)
-npm run cypress:open
-
-# Or run tests headlessly
-npm run cypress:run
-```
-
-## 🧪 Testing
-
-### Backend Testing
+Unit tests use **Vitest** and target the pure logic in `src/systems/` (scoring, bounce-angle
+math, grid generation) — anything testable without a canvas. See the testing section in
+[frontend-standards.md](./frontend-standards.md) for the coverage target and what to test.
 
 ```bash
-cd backend
-
-# Run all tests
+# Run all unit tests once
 npm test
 
-# Run tests in watch mode
-npm run test:watch
+# Watch mode
+npm run test -- --watch
 
-# Run tests with coverage
-npm run test:coverage
+# With coverage
+npm run test -- --coverage
 ```
 
-### Frontend Testing
+End-to-end browser testing is driven via the Playwright MCP server (configured in `.mcp.json`),
+not a checked-in suite. It is **mandatory for user-facing changes** and optional only for changes
+confined to pure `src/systems/` logic — see
+[openspec-tasks-mandatory-steps.md](./openspec-tasks-mandatory-steps.md).
+
+## 5. Project layout
+
+```
+src/
+├── main.ts      # Phaser.Game config + scene registration
+├── scenes/      # One file per scene (BootScene, GameScene, UIScene)
+├── objects/     # Game objects (Paddle, Ball, BrickGrid)
+├── systems/     # Pure logic, no Phaser deps — unit-tested here
+└── config.ts    # Constants (sizes, speeds, colors)
+tests/           # Vitest, mirrors src/
+```
+
+## 6. Spec-driven workflow
+
+Each feature starts from a GitHub Issue and flows through OpenSpec one change at a time:
 
 ```bash
-cd frontend
-
-# Run unit tests
-npm test
-
-# Run E2E tests with Cypress
-npm run cypress:run
-
-# Open Cypress Test Runner
-npm run cypress:open
+/enrich-us <issue>     # refine the GitHub issue into an implementation-ready story
+/ff <change>           # create spec artifacts (proposal, spec, tasks)
+/apply <change>        # implement tasks (TDD)
+/verify <change>       # validate against the spec
+/adversarial-review    # red-team review (optional)
+/archive <change>      # done
+/commit
 ```
 
+See [README](../README.md) for the full demo arc and [base-standards.md](./base-standards.md)
+for the core development rules.

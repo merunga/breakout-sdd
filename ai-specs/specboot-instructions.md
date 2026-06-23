@@ -180,10 +180,12 @@ Workflow reference image:
 
 This project anchors changes on **GitHub Issues** (not Jira). The `enrich-us` skill reads issues via the `gh` CLI (`gh issue view <n> --comments`) or the GitHub MCP server, and writes the enriched story back as a comment plus a `refined` label.
 
-Optional MCP integrations:
+MCP integrations:
 
-- **GitHub MCP** (alternative to `gh` CLI in `/enrich-us`): read/comment on issues directly.
-- **Playwright MCP** (optional E2E): browser checks for gameplay flows. Skip if not needed.
+- **GitHub MCP** (optional; alternative to `gh` CLI in `/enrich-us`): read/comment on issues directly.
+- **Playwright MCP** (E2E; configured in `.mcp.json`): browser checks for gameplay flows.
+  Mandatory for user-facing changes, optional only for pure `src/systems/` logic —
+  see [openspec-tasks-mandatory-steps.md](../docs/openspec-tasks-mandatory-steps.md).
 
 ### Example: End-to-End Flow
 

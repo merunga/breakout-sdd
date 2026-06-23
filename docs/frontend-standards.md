@@ -26,7 +26,7 @@ tests/                   # Vitest, mirrors src/
 ## Testing
 
 - Vitest for `systems/` and pure helpers — this is where the 90% coverage target applies
-- Scenes/objects: smoke-test construction only; full E2E via Playwright MCP is optional
+- Scenes/objects: smoke-test construction only; user-facing changes also require a Playwright MCP browser pass (optional only for pure `systems/` logic) — see [openspec-tasks-mandatory-steps.md](./openspec-tasks-mandatory-steps.md)
 - TDD: failing test first for any logic in `systems/`
 
 ## Git workflow
