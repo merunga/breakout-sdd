@@ -27,7 +27,7 @@ alwaysApply: true
 
 For detailed standards and guidelines specific to different areas of the project, refer to:
 
-- [Frontend Standards](./frontend-standards.md) - React components, UI/UX guidelines, and frontend architecture
+- [Frontend Standards](./frontend-standards.md) - Phaser 3 + TypeScript conventions, project structure, and frontend architecture
 - [Documentation Standards](./documentation-standards.md) - Technical documentation structure, formatting, and maintenance guidelines, including AI standards like this document
 - [OpenSpec Tasks Mandatory Steps](./openspec-tasks-mandatory-steps.md) - Required checklist and execution rules when creating or updating OpenSpec `tasks.md` files
 
@@ -46,7 +46,7 @@ This requirement applies to:
 - `openspec-ff-change`
 - `openspec-continue-change`
 
-Before starting any of these workflows, verify the session is using Opus high reasoning. If it is not, **self-correct** by adding `"model": "claude-opus-4-7"` to `.claude/settings.json` (use the `update-config` skill or edit directly), then continue — do not stop and ask the user. Do the same to come back to sonnet medium for any other step.
+Before starting any of these workflows, verify the session is using Opus high reasoning. If it is not, **self-correct** by adding `"model": "claude-opus-4-7"` to `.claude/settings.json` (edit the file directly), then continue — do not stop and ask the user. Do the same to come back to sonnet medium for any other step.
 
 ## 6. Symlink Integrity and Multi-Agent Portability
 
