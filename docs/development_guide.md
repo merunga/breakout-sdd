@@ -11,7 +11,7 @@ This is a frontend-only project: no backend, database, or API. Game rules live i
 - **Node.js** (v18 or higher)
 - **npm** (v9 or higher)
 - **Git**
-- An AI coding agent (OpenCode, Claude Code, Cursor, Copilot or Gemini) — optional, for the SDD workflow
+- An AI coding agent (OpenCode, Claude Code, Copilot or Gemini) — optional, for the SDD workflow
 - **OpenSpec** for the spec workflow: `npm install -g @fission-ai/openspec@latest`
 
 ## 1. Clone and install

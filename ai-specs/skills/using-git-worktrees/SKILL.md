@@ -56,7 +56,7 @@ The user has asked for an isolated workspace (Step 0 consent). Do you already ha
 
 Native tools handle directory placement, branch creation, and cleanup automatically. Using `git worktree add` when you have a native tool creates phantom state your harness can't see or manage.
 
-If the native flow does not propagate Claude/Cursor settings and the user expects parity with the main checkout, copy `.claude/settings.json` and `.claude/settings.local.json` from the primary workspace using the same loop as Step 1b **after** the native tool finishes—only when files exist on disk.
+If the native flow does not propagate Claude settings and the user expects parity with the main checkout, copy `.claude/settings.json` and `.claude/settings.local.json` from the primary workspace using the same loop as Step 1b **after** the native tool finishes—only when files exist on disk.
 
 Only proceed to Step 1b if you have no native worktree tool available.
 
@@ -117,7 +117,7 @@ cd "$path"
 
 #### Copy Claude configuration (Step 1b only)
 
-After creating the worktree with git (Step 1b), copy local Claude settings from the **main checkout** so Cursor/Claude CLI behavior matches the primary workspace. These files are often untracked.
+After creating the worktree with git (Step 1b), copy local Claude settings from the **main checkout** so Claude CLI behavior matches the primary workspace. These files are often untracked.
 
 Do **not** copy if the user declines or if a native tool (Step 1a) already propagates settings—respect the harness.
 

@@ -33,7 +33,7 @@ It's highly recommended to be used along with Spec-Driven Development frameworks
 This repository uses **symbolic links** or **naming conventions** to support multiple AI coding copilots without duplication:
 
 - **`AGENTS.md`** → Generic agent rules (works with most copilots)
-- **`CLAUDE.md`** → Optimized for Claude/Cursor
+- **`CLAUDE.md`** → Optimized for Claude
 - **`codex.md`** → Optimized for GitHub Copilot/Codex
 - **`GEMINI.md`** → Optimized for Google Gemini
 
@@ -151,7 +151,7 @@ Do this after completing the setup steps above.
 
 Your AI copilot should automatically load:
 
-- **Claude/Cursor**: `CLAUDE.md` → `docs/base-standards.md`
+- **Claude**: `CLAUDE.md` → `docs/base-standards.md`
 - **GitHub Copilot**: `codex.md` → `docs/base-standards.md`
 - **Gemini**: `GEMINI.md` → `docs/base-standards.md`
 
@@ -206,7 +206,7 @@ Artifacts are managed through OpenSpec directories during this flow, including t
 
 ### Useful Skills
 
-Skills live in `ai-specs/skills/` and are mirrored into `.claude/skills/` and `.cursor/skills/` via relative symlinks, so any copilot can discover them. The agent loads a skill automatically when a request matches its description (per `AGENTS.md` §4). The most useful ones in day-to-day work are **`enrich-us`**, **`using-git-worktrees`**, **`writing-skills`**, and **`code-auditing`**:
+Skills live in `ai-specs/skills/` and are mirrored into `.claude/skills/` via relative symlinks, so the agent can discover them. The agent loads a skill automatically when a request matches its description (per `AGENTS.md` §4). The most useful ones in day-to-day work are **`enrich-us`**, **`using-git-worktrees`**, **`writing-skills`**, and **`code-auditing`**:
 
 - **`enrich-us`** — Analyze and enhance a vague GitHub issue (or raw idea) into an implementation-ready ticket with acceptance criteria, technical detail, and edge cases. Use **before** planning to make sure the team and the AI agree on scope.
 - **`using-git-worktrees`** — Set up an isolated workspace before starting feature work or executing a plan, with safe creation, baseline checks, copying of local Claude settings, and a complete cleanup workflow when the work is done.
@@ -284,7 +284,7 @@ All development follows principles defined in `docs/base-standards.md`:
 2. **Adapt agents in `ai-specs/agents`**: Adjust agent definitions to your project's roles and workflows
 3. **Extend skills in `ai-specs/skills`**: Define battle-tested prompts and workflows in reusable skills
 4. **Link Resources**: Reference your project's specific documentation or tasks using MCPs
-5. **Keep the symlink structure**: Remember to create relative symlinks from `.claude` and `.cursor` to the corresponding `ai-specs/agents` and `ai-specs/skills` entries to keep it consistent
+5. **Keep the symlink structure**: Remember to create relative symlinks from `.claude` to the corresponding `ai-specs/agents` and `ai-specs/skills` entries to keep it consistent
 
 ### Prompt Example: Adapt Technical Context
 
@@ -309,7 +309,7 @@ Requirements:
 - **Team Review**: Standards changes should be reviewed like pull requests
 - **Documentation**: Keep examples current with actual implementation
 - **Symlink Integrity**: After file renames/moves/suffix changes, verify and update all impacted symlinks
-- **Canonical Placement**: Prefer `ai-specs` as canonical source and expose through symlinks for `.claude`/`.cursor` compatibility
+- **Canonical Placement**: Prefer `ai-specs` as canonical source and expose through symlinks for `.claude` compatibility
 
 ## 📚 Technical context
 

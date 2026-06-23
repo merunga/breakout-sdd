@@ -1,6 +1,6 @@
 # spec-breaker
 
-Spec-Driven Development demo: building a Breakout-style web game in **TypeScript + Phaser 3 + Vite**, driven entirely by specs and AI coding agents (**OpenCode**, but works with Claude Code, Cursor, Copilot or Gemini).
+Spec-Driven Development demo: building a Breakout-style web game in **TypeScript + Phaser 3 + Vite**, driven entirely by specs and AI coding agents (**OpenCode**, but works with Claude Code, Copilot or Gemini).
 
 Built on top of [LIDR Specboot](https://github.com/LIDR-academy/lidr-specboot) — a portable set of development rules, agent definitions and skills for spec-driven workflows with [OpenSpec](https://github.com/Fission-AI/OpenSpec). The `docs/`, `ai-specs/` and agent config here follow Specboot's structure, customized for a frontend-only game project (backend standards, API spec and data model removed; `docs/game-design.md` added; `enrich-us` adapted to GitHub Issues).
 
