@@ -69,3 +69,7 @@ Required order:
 
 Do not apply direct code-only fixes in this window without updating OpenSpec artifacts.
 
+## 8. Never Merge to `main`
+
+Never merge any branch into `main`, under any circumstances. Do not run `git merge` targeting `main`, do not fast-forward `main`, and do not push merges to `main`. Integration into `main` is handled exclusively by the user (or via reviewed pull requests they approve). When work is complete, open a PR and stop there — do not merge it.
+
