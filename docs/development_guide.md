@@ -22,9 +22,9 @@ cd spec-breaker
 npm install
 ```
 
-> Note: the `src/` and build tooling are produced by the `001-project-scaffold` change.
-> On a fresh clone before that change is applied, `npm install` only resolves the
-> dependencies declared so far. Run the scaffold change first (see the SDD workflow below).
+> Note: the `src/` and build tooling were produced by the `project-scaffold` change
+> (Issue #1). `npm install` resolves Phaser plus the Vite/Vitest/TypeScript toolchain;
+> `npm run dev`, `npm test`, and `npm run build` all work on a fresh clone.
 
 ## 2. Run the game
 
@@ -70,7 +70,43 @@ not a checked-in suite. It is **mandatory for user-facing changes** and optional
 confined to pure `src/systems/` logic — see
 [openspec-tasks-mandatory-steps.md](./openspec-tasks-mandatory-steps.md).
 
-## 5. Project layout
+## 5. Code quality (lint and format)
+
+**Prettier** is the formatting authority (`.prettierrc.json`); **ESLint** (flat config in
+`eslint.config.js`, TypeScript-ESLint type-checked rules) lints `src/` and `tests/` and enforces
+no `any` / no non-null assertions.
+
+```bash
+# Check formatting (CI uses this)
+npm run format:check
+
+# Apply formatting
+npm run format
+
+# Lint
+npm run lint
+
+# Lint and auto-fix
+npm run lint:fix
+```
+
+CI runs `format:check` and `lint` on every push and PR and fails on any violation.
+
+## 6. Deployment (GitHub Pages)
+
+The app deploys to GitHub Pages via `.github/workflows/deploy.yml`, which builds the Vite app
+and publishes `dist/`. It runs **automatically on push to `main`** and can be triggered
+**manually** from the Actions tab (`workflow_dispatch`).
+
+The deployed site is served at `https://<owner>.github.io/<repo>/` (currently
+`https://merunga.github.io/spec-breaker-backup/`). Because of the project sub-path, the Vite
+`base` is set to `/spec-breaker-backup/` for production builds only — `npm run dev` is unaffected
+and stays root-served.
+
+> One-time setup: in the repo's **Settings → Pages**, set **Build and deployment → Source** to
+> **GitHub Actions**. The deploy workflow will fail until this is enabled.
+
+## 7. Project layout
 
 ```
 src/
