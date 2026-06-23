@@ -26,7 +26,21 @@ Fast-forward through artifact creation - generate everything needed to start imp
    ```
    This creates a scaffolded change at `openspec/changes/<name>/`.
 
-3. **Get the artifact build order**
+3. **Create the feature branch (ALWAYS)**
+
+   Immediately create and switch to the feature branch for this change, before generating any artifacts. Never generate artifacts on `main`.
+
+   ```bash
+   git switch -c "feature/<name>"
+   ```
+
+   - Branch naming follows `feature/<change-name>` (the numeric `feature/001-...` prefix is fine when the change maps to a numbered issue).
+   - If the branch already exists, switch to it instead: `git switch "feature/<name>"`.
+   - If the current branch is already the change's feature branch, do nothing.
+   - This satisfies the "Step 0: Create Feature Branch" requirement from the mandatory-steps doc, so `/opsx:apply` will find the branch already in place.
+   - **Never create or commit on `main`.** Integration into `main` is via reviewed PRs only.
+
+4. **Get the artifact build order**
    ```bash
    openspec status --change "<name>" --json
    ```
@@ -34,7 +48,7 @@ Fast-forward through artifact creation - generate everything needed to start imp
    - `applyRequires`: array of artifact IDs needed before implementation (e.g., `["tasks"]`)
    - `artifacts`: list of all artifacts with their status and dependencies
 
-4. **Create artifacts in sequence until apply-ready**
+5. **Create artifacts in sequence until apply-ready**
 
    Use the **TodoWrite tool** to track progress through the artifacts.
 
@@ -66,7 +80,7 @@ Fast-forward through artifact creation - generate everything needed to start imp
       - Use **AskUserQuestion tool** to clarify
       - Then continue with creation
 
-5. **Show final status**
+6. **Show final status**
    ```bash
    openspec status --change "<name>"
    ```
