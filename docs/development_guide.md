@@ -22,9 +22,9 @@ cd spec-breaker
 npm install
 ```
 
-> Note: the `src/` and build tooling are produced by the `001-project-scaffold` change.
-> On a fresh clone before that change is applied, `npm install` only resolves the
-> dependencies declared so far. Run the scaffold change first (see the SDD workflow below).
+> Note: the `src/` and build tooling were produced by the `project-scaffold` change
+> (Issue #1). `npm install` resolves Phaser plus the Vite/Vitest/TypeScript toolchain;
+> `npm run dev`, `npm test`, and `npm run build` all work on a fresh clone.
 
 ## 2. Run the game
 
