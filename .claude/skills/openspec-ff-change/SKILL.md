@@ -24,6 +24,13 @@ Fast-forward through artifact creation - generate everything needed to start imp
 
    **IMPORTANT**: Do NOT proceed without understanding what the user wants to build.
 
+   **Enriched-label guardrail (GitHub Issues source):** If the input references a GitHub issue (e.g. `#3`, an issue URL, or "the open one about X"), the issue MUST carry the `enriched` label before you generate any artifacts. The `enriched` label is what the `enrich-us` skill stamps once a user story reaches implementation-ready detail — fast-forwarding off a non-enriched story produces artifacts built on an under-specified spec.
+   - Check the label:
+     ```bash
+     gh issue view <number> --json number,title,labels
+     ```
+   - If `enriched` is **absent**, STOP. Do not create the change directory. Tell the user the issue must be enriched first and prompt them to run `enrich-us` (e.g. "Issue #<number> is not enriched yet. Run the `enrich-us` skill on it before fast-forwarding."). Only continue once the label is present.
+
 2. **Create the change directory**
    ```bash
    openspec new change "<name>"
@@ -94,6 +101,7 @@ After completing all artifacts, summarize:
   - These guide what you write, but should never appear in the output
 
 **Guardrails**
+- When the source is a GitHub issue, never generate artifacts unless the issue has the `enriched` label — block and route the user to `enrich-us` first
 - Create ALL artifacts needed for implementation (as defined by schema's `apply.requires`)
 - Always read dependency artifacts before creating a new one
 - If context is critically unclear, ask the user - but prefer making reasonable decisions to keep momentum
