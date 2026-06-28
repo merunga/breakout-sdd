@@ -9,6 +9,11 @@ import {
   WIDE_PADDLE_DURATION_MS,
   MULTIBALL_EXTRA_COUNT,
   MULTIBALL_ANGLES_DEG,
+  LASER_DURATION_MS,
+  LASER_FIRE_COOLDOWN_MS,
+  SLOW_BALL_DURATION_MS,
+  SLOW_BALL_SPEED,
+  STICKY_DURATION_MS,
   THEME,
   BRICK_PARTICLE_COUNT,
   BRICK_PARTICLE_SPEED_MIN,
@@ -25,6 +30,7 @@ import {
 import { Background } from '../objects/Background';
 import { Paddle } from '../objects/Paddle';
 import { Ball } from '../objects/Ball';
+import { Bolt } from '../objects/Bolt';
 import { BrickGrid, type Brick } from '../objects/BrickGrid';
 import { PowerUp } from '../objects/PowerUp';
 
@@ -33,7 +39,6 @@ const PARTICLE_TEXTURE_KEY = 'spark';
 const PARTICLE_TEXTURE_RADIUS = 4;
 /** Depth for transient feedback effects: above gameplay, below the HUD scene. */
 const EFFECT_DEPTH = 5;
-import { nextBallSpeed } from '../systems/brickGrid';
 import {
   initialGameState,
   reduceGameState,
@@ -56,11 +61,23 @@ export class GameScene extends Phaser.Scene {
   private paddle!: Paddle;
   private balls!: Phaser.Physics.Arcade.Group;
   private powerUps!: Phaser.Physics.Arcade.Group;
+  private bolts!: Phaser.Physics.Arcade.Group;
   private bricks!: BrickGrid;
   private cursors!: Phaser.Types.Input.Keyboard.CursorKeys;
   private launchKey!: Phaser.Input.Keyboard.Key;
   private state!: GameState;
   private widePaddleTimer: Phaser.Time.TimerEvent | undefined;
+  private laserTimer: Phaser.Time.TimerEvent | undefined;
+  private slowBallTimer: Phaser.Time.TimerEvent | undefined;
+  private stickyTimer: Phaser.Time.TimerEvent | undefined;
+  /** Whether each input-coupled / time-boxed effect is currently active. */
+  private laserActive = false;
+  private slowBallActive = false;
+  private stickyActive = false;
+  /** Scene-clock timestamp (ms) of the last fired bolt, for the fire cooldown. */
+  private lastBoltAt = 0;
+  /** Balls currently caught and held on the paddle by the sticky effect. */
+  private readonly heldBalls = new Set<Ball>();
 
   constructor() {
     super('GameScene');
@@ -69,6 +86,14 @@ export class GameScene extends Phaser.Scene {
   create(): void {
     this.state = initialGameState();
     this.widePaddleTimer = undefined;
+    this.laserTimer = undefined;
+    this.slowBallTimer = undefined;
+    this.stickyTimer = undefined;
+    this.laserActive = false;
+    this.slowBallActive = false;
+    this.stickyActive = false;
+    this.lastBoltAt = 0;
+    this.heldBalls.clear();
 
     // Static backdrop behind all gameplay (lowest depth), drawn once.
     new Background(this);
@@ -90,8 +115,19 @@ export class GameScene extends Phaser.Scene {
       this.events.off('brick-destroyed', this.onBrickDestroyed, this);
       this.events.off('ball-lost', this.onBallLost, this);
       this.events.off('level-cleared', this.onLevelCleared, this);
+      // Cancel every power-up timer so a restart never fires a stale callback
+      // against fresh objects. Entities (bolts, extra balls, falling power-ups)
+      // and the held-ball set are torn down by the scene restart and re-created
+      // clean; the flags reset at the top of create().
       this.widePaddleTimer?.remove(false);
       this.widePaddleTimer = undefined;
+      this.laserTimer?.remove(false);
+      this.laserTimer = undefined;
+      this.slowBallTimer?.remove(false);
+      this.slowBallTimer = undefined;
+      this.stickyTimer?.remove(false);
+      this.stickyTimer = undefined;
+      this.heldBalls.clear();
     });
 
     // World bounds with the bottom open so the ball can exit and be lost.
@@ -101,6 +137,7 @@ export class GameScene extends Phaser.Scene {
     this.paddle = new Paddle(this);
     this.balls = this.physics.add.group();
     this.powerUps = this.physics.add.group();
+    this.bolts = this.physics.add.group();
     this.bricks = new BrickGrid(this);
 
     // Start a single ball at rest on the paddle. Re-apply the body config after
@@ -115,6 +152,8 @@ export class GameScene extends Phaser.Scene {
     this.physics.add.collider(this.balls, this.paddle, this.onBallPaddle);
     this.physics.add.collider(this.balls, this.bricks.group, this.onBallBrick);
     this.physics.add.overlap(this.powerUps, this.paddle, this.onPowerUpCaught);
+    // Laser bolts damage bricks on contact (consumed, no reflection).
+    this.physics.add.overlap(this.bolts, this.bricks.group, this.onBoltBrick);
 
     const keyboard = this.input.keyboard;
     if (keyboard) {
@@ -127,7 +166,7 @@ export class GameScene extends Phaser.Scene {
     });
     this.input.on('pointerdown', () => {
       if (this.state.status === 'playing') {
-        this.launchRestingBalls();
+        this.onFireInput();
       }
     });
 
@@ -159,12 +198,30 @@ export class GameScene extends Phaser.Scene {
     (objA, objB) => {
       const ball = (objA instanceof Ball ? objA : objB) as Ball;
       // Ignore contact while the ball is resting on the paddle; only a moving
-      // (launched) ball should bounce.
-      if (!ball.isResting) {
-        ball.bounceOffPaddle(this.paddle);
-        // Presentation-only feedback: a quick squash on the paddle.
-        this.squashPaddle();
+      // (launched) ball reacts.
+      if (ball.isResting) {
+        return;
       }
+      if (this.stickyActive) {
+        // Sticky: catch and hold the ball on the paddle (released on fire input
+        // or when the effect expires) instead of bouncing.
+        ball.holdOn(this.paddle);
+        this.heldBalls.add(ball);
+        return;
+      }
+      ball.bounceOffPaddle(this.paddle);
+      // Presentation-only feedback: a quick squash on the paddle.
+      this.squashPaddle();
+    };
+
+  private readonly onBoltBrick: Phaser.Types.Physics.Arcade.ArcadePhysicsCallback =
+    (objA, objB) => {
+      const bolt = (objA instanceof Bolt ? objA : objB) as Bolt;
+      const brick = (objA instanceof Bolt ? objB : objA) as Brick;
+      // A bolt deals LASER_BOLT_DAMAGE (1) and is consumed; one hit destroys a
+      // single-hit brick via the shared brick-hit path (score, drop, ramp, win).
+      bolt.destroy();
+      this.onBrickHit(brick);
     };
 
   private readonly onBallBrick: Phaser.Types.Physics.Arcade.ArcadePhysicsCallback =
@@ -229,12 +286,12 @@ export class GameScene extends Phaser.Scene {
       this.dropPowerUp(powerUp, x, y);
     }
 
-    // Clearing a full row speeds every ball up (capped).
+    // Clearing a full row speeds every ball up (capped). While slow-ball is
+    // active the ramp only raises each ball's stored normal target, not its
+    // live speed, so the slow effect is preserved until it expires.
     if (this.bricks.remainingInRow(row) === 0) {
       for (const ball of this.liveBalls()) {
-        ball.setSpeed(
-          nextBallSpeed(ball.speed, BALL_SPEED_ROW_INCREMENT, BALL_SPEED_MAX),
-        );
+        ball.rampSpeed(BALL_SPEED_ROW_INCREMENT, BALL_SPEED_MAX);
       }
     }
 
@@ -268,10 +325,25 @@ export class GameScene extends Phaser.Scene {
   }
 
   private applyPowerUp(type: PowerUpType): void {
-    if (type === 'wide-paddle') {
-      this.applyWidePaddle();
-    } else {
-      this.applyMultiball();
+    switch (type) {
+      case 'wide-paddle':
+        this.applyWidePaddle();
+        return;
+      case 'multiball':
+        this.applyMultiball();
+        return;
+      case 'laser':
+        this.applyLaser();
+        return;
+      case 'slow-ball':
+        this.applySlowBall();
+        return;
+      case 'sticky':
+        this.applySticky();
+        return;
+      case 'extra-life':
+        this.applyExtraLife();
+        return;
     }
   }
 
@@ -304,8 +376,69 @@ export class GameScene extends Phaser.Scene {
       // resets the body's velocity and bounce/world-bounds settings.
       this.balls.add(extra);
       extra.configureBody();
-      extra.launchAt(source.speed, angle);
+      // Spawn at the source's un-slowed target speed; if slow-ball is active,
+      // dampen the extra too so balls spawned mid-effect also move slowly.
+      extra.launchAt(source.baseSpeed, angle);
+      if (this.slowBallActive) {
+        extra.slow(SLOW_BALL_SPEED);
+      }
     }
+  }
+
+  /** Activate the laser for a fixed duration; re-catching refreshes the timer. */
+  private applyLaser(): void {
+    this.laserActive = true;
+    this.laserTimer?.remove(false);
+    this.laserTimer = this.time.delayedCall(LASER_DURATION_MS, () => {
+      this.laserActive = false;
+      this.laserTimer = undefined;
+      this.events.emit('powerup-expired', { type: 'laser' });
+    });
+  }
+
+  /** Slow every ball for a fixed duration; re-catching refreshes the timer. */
+  private applySlowBall(): void {
+    this.slowBallActive = true;
+    for (const ball of this.liveBalls()) {
+      ball.slow(SLOW_BALL_SPEED);
+    }
+    this.slowBallTimer?.remove(false);
+    this.slowBallTimer = this.time.delayedCall(SLOW_BALL_DURATION_MS, () => {
+      this.slowBallActive = false;
+      this.slowBallTimer = undefined;
+      for (const ball of this.liveBalls()) {
+        ball.unslow();
+      }
+      this.events.emit('powerup-expired', { type: 'slow-ball' });
+    });
+  }
+
+  /**
+   * Activate sticky for a fixed duration; re-catching refreshes the timer. On
+   * expiry, release any still-held balls so none are stranded on the paddle.
+   */
+  private applySticky(): void {
+    this.stickyActive = true;
+    this.stickyTimer?.remove(false);
+    this.stickyTimer = this.time.delayedCall(STICKY_DURATION_MS, () => {
+      this.stickyActive = false;
+      this.stickyTimer = undefined;
+      this.releaseHeldBalls();
+      this.events.emit('powerup-expired', { type: 'sticky' });
+    });
+  }
+
+  /** Relaunch every sticky-held ball and clear the held set. */
+  private releaseHeldBalls(): void {
+    for (const ball of this.heldBalls) {
+      ball.launch();
+    }
+    this.heldBalls.clear();
+  }
+
+  /** Instant effect: add one life through the pure reducer (no timer, no HUD). */
+  private applyExtraLife(): void {
+    this.applyEvent({ type: 'extra-life' });
   }
 
   /**
@@ -395,7 +528,7 @@ export class GameScene extends Phaser.Scene {
     this.paddle.moveWithKeyboard(direction, delta);
 
     if (this.launchKey && Phaser.Input.Keyboard.JustDown(this.launchKey)) {
-      this.launchRestingBalls();
+      this.onFireInput();
     }
 
     // Keep any resting ball glued to the paddle.
@@ -405,6 +538,42 @@ export class GameScene extends Phaser.Scene {
 
     this.handleFallenBalls();
     this.handleFallenPowerUps();
+    this.handleSpentBolts();
+  }
+
+  /**
+   * Launch/fire input handler. Order (see design.md): release any sticky-held
+   * balls and launch resting balls (both done by {@link launchRestingBalls},
+   * since held balls are parked at rest), then fire a laser bolt if the laser is
+   * active and off cooldown.
+   */
+  private onFireInput(): void {
+    this.launchRestingBalls();
+    this.heldBalls.clear();
+    this.fireLaser();
+  }
+
+  /** Spawn one laser bolt from the paddle if active and off cooldown. */
+  private fireLaser(): void {
+    if (!this.laserActive) {
+      return;
+    }
+    if (this.time.now - this.lastBoltAt < LASER_FIRE_COOLDOWN_MS) {
+      return;
+    }
+    this.lastBoltAt = this.time.now;
+    const bolt = new Bolt(this, this.paddle.x, this.paddle.topY);
+    this.bolts.add(bolt);
+    bolt.startFlying();
+  }
+
+  /** Remove bolts that have travelled past the top edge without hitting a brick. */
+  private handleSpentBolts(): void {
+    for (const bolt of [...(this.bolts.getChildren() as Bolt[])]) {
+      if (bolt.y + bolt.height / 2 < 0) {
+        bolt.destroy();
+      }
+    }
   }
 
   /**

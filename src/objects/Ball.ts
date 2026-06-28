@@ -7,6 +7,7 @@ import {
   BALL_SPEED,
 } from '../config';
 import { paddleBounceVelocity } from '../systems/bounceAngle';
+import { nextBallSpeed } from '../systems/brickGrid';
 import type { Paddle } from './Paddle';
 
 /**
@@ -23,8 +24,18 @@ export class Ball extends Phaser.GameObjects.Arc {
   /** Whether the ball is resting on the paddle (not yet launched). */
   private resting = true;
 
-  /** Current speed magnitude; raised as brick rows are cleared. */
+  /** Current (live) speed magnitude; equals the normal target unless slowed. */
   private currentSpeed = BALL_SPEED;
+
+  /**
+   * Un-slowed target speed: what the ball returns to when slow-ball ends. The
+   * per-row ramp raises this; while slowed, the live speed stays low but this
+   * keeps the ramped target so {@link unslow} restores the right speed.
+   */
+  private normalSpeed = BALL_SPEED;
+
+  /** Whether the slow-ball effect is currently dampening this ball. */
+  private slowed = false;
 
   constructor(scene: Phaser.Scene, x: number, y: number) {
     super(scene, x, y, BALL_RADIUS, 0, 360, false, BALL_COLOR);
@@ -66,6 +77,21 @@ export class Ball extends Phaser.GameObjects.Arc {
   resetOn(paddle: Paddle): void {
     this.resting = true;
     this.currentSpeed = BALL_SPEED;
+    this.normalSpeed = BALL_SPEED;
+    this.slowed = false;
+    this.body.setVelocity(0, 0);
+    this.x = paddle.x;
+    this.y = paddle.y - paddle.height / 2 - BALL_RADIUS;
+  }
+
+  /**
+   * Park the ball at rest on the paddle for the sticky effect, preserving its
+   * speed and slow state (unlike {@link resetOn}) so it relaunches at the same
+   * speed when released. The resting flag makes {@link followPaddle} glue it to
+   * the paddle until {@link launch} releases it.
+   */
+  holdOn(paddle: Paddle): void {
+    this.resting = true;
     this.body.setVelocity(0, 0);
     this.x = paddle.x;
     this.y = paddle.y - paddle.height / 2 - BALL_RADIUS;
@@ -106,14 +132,19 @@ export class Ball extends Phaser.GameObjects.Arc {
     this.body.setVelocity(vx, vy);
   }
 
-  /** The ball's current speed magnitude. */
+  /** The ball's current (live) speed magnitude. */
   get speed(): number {
     return this.currentSpeed;
   }
 
+  /** The ball's un-slowed target speed (used to spawn multiball extras). */
+  get baseSpeed(): number {
+    return this.normalSpeed;
+  }
+
   /**
    * Set a new speed magnitude, rescaling the current velocity so the direction
-   * is preserved. Used by the per-row speed ramp.
+   * is preserved.
    */
   setSpeed(speed: number): void {
     this.currentSpeed = speed;
@@ -126,6 +157,31 @@ export class Ball extends Phaser.GameObjects.Arc {
   }
 
   /**
+   * Raise the ball's speed by a fractional increment (capped) when a full brick
+   * row clears. The ramp always grows the un-slowed target; it only touches the
+   * live speed when the ball is not currently slowed, so slow-ball is not
+   * undone by clearing rows mid-effect.
+   */
+  rampSpeed(increment: number, max: number): void {
+    this.normalSpeed = nextBallSpeed(this.normalSpeed, increment, max);
+    if (!this.slowed) {
+      this.setSpeed(this.normalSpeed);
+    }
+  }
+
+  /** Dampen the live speed to `slowSpeed`, preserving the normal target. */
+  slow(slowSpeed: number): void {
+    this.slowed = true;
+    this.setSpeed(slowSpeed);
+  }
+
+  /** Restore the live speed to the (possibly ramped) normal target. */
+  unslow(): void {
+    this.slowed = false;
+    this.setSpeed(this.normalSpeed);
+  }
+
+  /**
    * Launch this ball into motion at `speed`, angled `angleDeg` off vertical
    * (upward). Used by the multiball power-up for extra balls; the ball is no
    * longer resting and otherwise behaves like the original (walls, paddle,
@@ -135,6 +191,7 @@ export class Ball extends Phaser.GameObjects.Arc {
   launchAt(speed: number, angleDeg: number): void {
     this.resting = false;
     this.currentSpeed = speed;
+    this.normalSpeed = speed;
     const angleRad = (angleDeg * Math.PI) / 180;
     this.body.setVelocity(
       Math.sin(angleRad) * speed,
