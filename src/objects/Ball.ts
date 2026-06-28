@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import {
   BALL_COLOR,
+  BALL_GLOW_STRENGTH,
   BALL_LAUNCH_ANGLE_DEG,
   BALL_RADIUS,
   BALL_SPEED,
@@ -30,6 +31,12 @@ export class Ball extends Phaser.GameObjects.Arc {
     scene.add.existing(this);
     scene.physics.add.existing(this);
     this.configureBody();
+    // Optional decorative soft glow. postFX is WebGL-only; on the Canvas
+    // renderer (or if the FX component is absent) this is a harmless no-op and
+    // never touches the physics body.
+    if (scene.renderer.type === Phaser.WEBGL) {
+      this.postFX?.addGlow(BALL_COLOR, BALL_GLOW_STRENGTH);
+    }
   }
 
   /**

@@ -1,8 +1,10 @@
 import Phaser from 'phaser';
 import {
+  BRICK_BORDER_WIDTH,
   BRICK_COLS,
   BRICK_GAP,
   BRICK_HEIGHT,
+  BRICK_HIGHLIGHT_AMOUNT,
   BRICK_ROWS,
   BRICK_ROW_COLORS,
   BRICK_TOP_OFFSET,
@@ -14,6 +16,7 @@ import {
   type PowerUpType,
 } from '../config';
 import { buildBrickGrid } from '../systems/brickGrid';
+import { lighten, toCssColor } from '../systems/color';
 import { assignBrickPowerUps } from '../systems/powerUps';
 
 /** A brick is a static rectangle that carries its grid row in data. */
@@ -27,11 +30,6 @@ export interface DestroyedBrick {
   row: number;
   /** The power-up the brick was hiding, or `null` if it hid none. */
   powerUp: PowerUpType | null;
-}
-
-/** Render a power-up's color (a 0xRRGGBB number) as a CSS hex string. */
-function toCssColor(color: number): string {
-  return `#${color.toString(16).padStart(6, '0')}`;
 }
 
 /**
@@ -79,6 +77,12 @@ export class BrickGrid {
         BRICK_HEIGHT,
         d.color,
       ) as Brick;
+      // Decorative bevel only: a lightened border gives each brick a subtle
+      // raised look. The Arcade static body stays BRICK_WIDTH x BRICK_HEIGHT.
+      brick.setStrokeStyle(
+        BRICK_BORDER_WIDTH,
+        lighten(d.color, BRICK_HIGHLIGHT_AMOUNT),
+      );
       brick.setData('row', d.row);
 
       const powerUp = assignments[i] ?? null;

@@ -2,10 +2,13 @@ import Phaser from 'phaser';
 import {
   POWERUP_FALL_SPEED,
   POWERUP_HEIGHT,
+  POWERUP_HIGHLIGHT_AMOUNT,
   POWERUP_WIDTH,
+  THEME,
   type PowerUpDescriptor,
   type PowerUpType,
 } from '../config';
+import { lighten, toCssColor } from '../systems/color';
 
 /**
  * A falling power-up pickup: a generated (asset-free) colored capsule with a
@@ -37,10 +40,15 @@ export class PowerUp extends Phaser.GameObjects.Container {
       POWERUP_HEIGHT,
       descriptor.color,
     );
+    // Decorative lit border (visual only — the body is sized in startFalling()).
+    capsule.setStrokeStyle(
+      2,
+      lighten(descriptor.color, POWERUP_HIGHLIGHT_AMOUNT),
+    );
     const label = new Phaser.GameObjects.Text(scene, 0, 0, descriptor.glyph, {
       fontFamily: 'monospace',
       fontSize: '12px',
-      color: '#1d1d28',
+      color: toCssColor(THEME.background),
     }).setOrigin(0.5);
     this.add([capsule, label]);
 

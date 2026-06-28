@@ -1,0 +1,50 @@
+import { describe, it, expect } from 'vitest';
+import {
+  BACKGROUND_COLOR,
+  BALL_COLOR,
+  BALL_RADIUS,
+  BRICK_HEIGHT,
+  BRICK_ROW_COLORS,
+  BRICK_WIDTH,
+  PADDLE_COLOR,
+  PADDLE_HEIGHT,
+  PADDLE_WIDTH,
+  THEME,
+  WIDE_PADDLE_WIDTH,
+} from '../src/config';
+import { toCssColor } from '../src/systems/color';
+
+/**
+ * Regression lock for the visual-polish change: presentation work must not move
+ * any constant that defines an Arcade physics body or collision geometry.
+ */
+describe('physics-affecting constants are unchanged by visual polish', () => {
+  it('keeps brick body dimensions', () => {
+    expect(BRICK_WIDTH).toBe(72);
+    expect(BRICK_HEIGHT).toBe(24);
+  });
+
+  it('keeps paddle body dimensions (normal and wide)', () => {
+    expect(PADDLE_WIDTH).toBe(100);
+    expect(WIDE_PADDLE_WIDTH).toBe(168);
+    expect(PADDLE_HEIGHT).toBe(16);
+  });
+
+  it('keeps the ball radius', () => {
+    expect(BALL_RADIUS).toBe(8);
+  });
+});
+
+describe('theme derivation', () => {
+  it('derives entity and background colors from THEME', () => {
+    expect(BACKGROUND_COLOR).toBe(toCssColor(THEME.background));
+    expect(PADDLE_COLOR).toBe(THEME.paddle);
+    expect(BALL_COLOR).toBe(THEME.ball);
+    expect(BRICK_ROW_COLORS).toBe(THEME.brickRows);
+  });
+
+  it('keeps five visually distinct brick rows', () => {
+    expect(BRICK_ROW_COLORS).toHaveLength(5);
+    expect(new Set(BRICK_ROW_COLORS).size).toBe(5);
+  });
+});
