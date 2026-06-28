@@ -127,7 +127,13 @@ export const BRICK_ROW_POINTS = [
 export const STARTING_LIVES = 3;
 
 /** Power-up type identifiers. See docs/game-design.md. */
-export type PowerUpType = 'wide-paddle' | 'multiball';
+export type PowerUpType =
+  | 'wide-paddle'
+  | 'multiball'
+  | 'laser'
+  | 'slow-ball'
+  | 'sticky'
+  | 'extra-life';
 
 /** A power-up's selection weight and how it renders. */
 export interface PowerUpDescriptor {
@@ -156,6 +162,10 @@ export const POWERUP_HEIGHT = 16;
 export const POWERUP_TYPES: readonly PowerUpDescriptor[] = [
   { type: 'wide-paddle', weight: 1, color: 0x70d6ff, glyph: 'W' },
   { type: 'multiball', weight: 1, color: 0xffd670, glyph: 'M' },
+  { type: 'laser', weight: 1, color: 0xff5470, glyph: 'L' },
+  { type: 'slow-ball', weight: 1, color: 0x70ffb0, glyph: 'S' },
+  { type: 'sticky', weight: 1, color: 0xc792ff, glyph: 'C' },
+  { type: 'extra-life', weight: 1, color: 0xff9ec7, glyph: '+' },
 ] as const;
 
 /**
@@ -185,6 +195,31 @@ export const MULTIBALL_EXTRA_COUNT = 2;
  * cycled when more balls than angles are spawned, so they diverge.
  */
 export const MULTIBALL_ANGLES_DEG = [-35, 35, -20, 20] as const;
+
+/** Duration of the laser effect before it reverts (milliseconds). */
+export const LASER_DURATION_MS = 8000;
+
+/** Upward travel speed of a fired laser bolt (pixels per second). */
+export const LASER_BOLT_SPEED = 480;
+
+/** Laser bolt dimensions (pixels). */
+export const LASER_BOLT_WIDTH = 4;
+export const LASER_BOLT_HEIGHT = 14;
+
+/** Minimum time between laser bolt spawns so holding fire does not flood. */
+export const LASER_FIRE_COOLDOWN_MS = 300;
+
+/** Damage a single laser bolt deals to a brick on contact. */
+export const LASER_BOLT_DAMAGE = 1;
+
+/** Duration of the slow-ball effect before it reverts (milliseconds). */
+export const SLOW_BALL_DURATION_MS = 6000;
+
+/** Ball speed while slow-ball is active (pixels per second; below the floor). */
+export const SLOW_BALL_SPEED = 180;
+
+/** Duration of the sticky-paddle effect before it reverts (milliseconds). */
+export const STICKY_DURATION_MS = 8000;
 
 // ---------------------------------------------------------------------------
 // Presentation: HUD typography, backdrop, and feedback effects.

@@ -61,6 +61,18 @@ describe('reduceGameState', () => {
     expect(state.score).toBe(120);
   });
 
+  it('adds a life on extra-life while playing', () => {
+    const state = reduceGameState(initialGameState(), { type: 'extra-life' });
+    expect(state.lives).toBe(STARTING_LIVES + 1);
+    expect(state.status).toBe('playing');
+    expect(state.score).toBe(0);
+  });
+
+  it('ignores extra-life once the game is over', () => {
+    const over = { score: 80, lives: 0, status: 'over' as const };
+    expect(reduceGameState(over, { type: 'extra-life' })).toEqual(over);
+  });
+
   it('transitions to won on level-cleared', () => {
     const state = reduceGameState(
       { score: 300, lives: 2, status: 'playing' },

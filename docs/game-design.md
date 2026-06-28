@@ -44,15 +44,21 @@ Player moves a paddle to bounce a ball that destroys bricks. Clear all bricks ->
 
 - When the brick grid is built, each brick has a **25%** chance (`POWERUP_DROP_CHANCE`) of being assigned a hidden power-up, chosen by weighted selection. A brick that hides a power-up shows its glyph in the power-up's color **before** it is destroyed (a hint of what's inside); a destroyed brick then drops its pre-assigned power-up (or nothing). Assignment is decided once at grid construction, not rolled per hit — so which bricks drop, and what, is visible and fixed for the run.
 - The dropped power-up falls straight down at 160 px/s and is caught with the paddle. Uncaught power-ups that leave the bottom edge are discarded.
-- Each type has a distinct color and a single-letter glyph id (`W`/`M`). Visually, both the on-brick hint (shown in the brick's top-left corner) and the falling pickup display an asset-free **icon** for the type — a presentation detail only; the color, effects, and drop determinism are unchanged.
+- Each type has a distinct color and a single-letter glyph id (`W`/`M`/`L`/`S`/`C`/`+`). Visually, both the on-brick hint (shown in the brick's top-left corner) and the falling pickup display an asset-free **icon** for the type — a presentation detail only; the color, effects, and drop determinism are unchanged.
 
 | Power-up | Glyph | Effect |
 |---|---|---|
 | Wide paddle | `W` | Widens the paddle (100 → 168 px) for 8 s, then reverts. Re-catching refreshes the timer (no stacking). |
 | Multiball | `M` | Spawns 2 extra balls from an active ball, diverging; each behaves like the original ball. |
+| Laser paddle | `L` | For ~8 s, the launch/fire input also fires upward bolts (480 px/s) that deal 1 damage to bricks; bolts are consumed on hit or when they leave the top. Re-catching refreshes the timer (no stacking). |
+| Slow ball | `S` | For ~6 s, every ball slows to 180 px/s (below the normal floor), then reverts to its normal (possibly ramped) speed. Balls spawned while active (multiball) are also slowed. Re-catching refreshes the timer (no stacking). |
+| Sticky paddle | `C` | For ~8 s, a ball touching the paddle is caught and held; the next launch/fire input releases all held balls. Re-catching refreshes the timer (no stacking). |
+| Extra life | `+` | Instant +1 life via the lives system. No duration, no HUD countdown. |
 
+- **Effect patterns**: most effects are *time-boxed* (wide paddle, laser, slow ball, sticky) and refresh-on-recatch without stacking. Extra life is *instant* (no timer). Laser fire and sticky release are *input-coupled*: the launch/fire input releases held balls, launches resting balls, then fires a laser bolt (if active and off cooldown), in that order.
+- **Sticky ↔ multiball**: while sticky is active, every ball that touches the paddle is held — with multiball, several balls can be held at once, and a single launch/fire input releases them all together. When sticky expires, any still-held balls are released automatically.
 - **Multiball lives rule**: with more than one ball in play, a ball lost off the bottom is removed silently. A life is lost only when the **last** ball is lost, after which the normal reset/relaunch (or Game Over at 0 lives) applies.
-- The HUD shows a countdown for active time-boxed effects (wide paddle). Restarting clears all power-up entities, extra balls, and active effects.
+- The HUD shows a separate countdown for each active time-boxed effect (multiple can run at once); instant effects show no countdown. Restarting clears all power-up entities, laser bolts, extra balls, and active effects (paddle width, ball speed, laser/sticky/slow state, and any sticky-held balls).
 
 ## Scenes
 
