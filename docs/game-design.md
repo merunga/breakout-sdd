@@ -40,13 +40,26 @@ Player moves a paddle to bounce a ball that destroys bricks. Clear all bricks ->
 - Ball lost: -1 life, ball resets on paddle, launch on input
 - 0 lives: Game Over screen, restart with Space/click
 
+## Power-ups
+
+- Destroying a brick has a **25%** chance (`POWERUP_DROP_CHANCE`) to drop a power-up that falls straight down at 160 px/s and is caught with the paddle. Uncaught power-ups that leave the bottom edge are discarded.
+- Each type is identified by a distinct color **and** a single-letter glyph.
+
+| Power-up | Glyph | Effect |
+|---|---|---|
+| Wide paddle | `W` | Widens the paddle (100 → 168 px) for 8 s, then reverts. Re-catching refreshes the timer (no stacking). |
+| Multiball | `M` | Spawns 2 extra balls from an active ball, diverging; each behaves like the original ball. |
+
+- **Multiball lives rule**: with more than one ball in play, a ball lost off the bottom is removed silently. A life is lost only when the **last** ball is lost, after which the normal reset/relaunch (or Game Over at 0 lives) applies.
+- The HUD shows a countdown for active time-boxed effects (wide paddle). Restarting clears all power-up entities, extra balls, and active effects.
+
 ## Scenes
 
 | Scene | Responsibility |
 |---|---|
 | \`BootScene\` | Asset loading |
 | \`GameScene\` | Gameplay, physics, collisions |
-| \`UIScene\` | HUD (score, lives), overlays (game over, win) |
+| \`UIScene\` | HUD (score, lives, active power-up), overlays (game over, win) |
 
 ## Canvas
 

@@ -99,3 +99,50 @@ export const BRICK_ROW_POINTS = [
 
 /** Number of lives the player starts with. See docs/game-design.md. */
 export const STARTING_LIVES = 3;
+
+/** Power-up type identifiers. See docs/game-design.md. */
+export type PowerUpType = 'wide-paddle' | 'multiball';
+
+/** A power-up's selection weight and how it renders. */
+export interface PowerUpDescriptor {
+  type: PowerUpType;
+  /** Relative weight used by the weighted random selection. */
+  weight: number;
+  color: number;
+  /** Single-character label rendered on the falling power-up. */
+  glyph: string;
+}
+
+/** Probability that a destroyed brick drops a power-up (0..1). */
+export const POWERUP_DROP_CHANCE = 0.25;
+
+/** Falling speed of a dropped power-up (pixels per second). */
+export const POWERUP_FALL_SPEED = 160;
+
+/** Power-up pickup dimensions (pixels). */
+export const POWERUP_WIDTH = 28;
+export const POWERUP_HEIGHT = 16;
+
+/**
+ * Power-up catalog: the single source for both weighted selection and
+ * rendering (color + glyph). Add a type here to make it droppable.
+ */
+export const POWERUP_TYPES: readonly PowerUpDescriptor[] = [
+  { type: 'wide-paddle', weight: 1, color: 0x70d6ff, glyph: 'W' },
+  { type: 'multiball', weight: 1, color: 0xffd670, glyph: 'M' },
+] as const;
+
+/** Paddle width while the wide-paddle power-up is active (pixels). */
+export const WIDE_PADDLE_WIDTH = 168;
+
+/** Duration of the wide-paddle effect before it reverts (milliseconds). */
+export const WIDE_PADDLE_DURATION_MS = 8000;
+
+/** Number of extra balls spawned when a multiball power-up is caught. */
+export const MULTIBALL_EXTRA_COUNT = 2;
+
+/**
+ * Launch angles (degrees from vertical, upward) for multiball's extra balls,
+ * cycled when more balls than angles are spawned, so they diverge.
+ */
+export const MULTIBALL_ANGLES_DEG = [-35, 35, -20, 20] as const;
