@@ -13,6 +13,43 @@ export const GAME_PARENT_ID = 'game-container';
 /** Background color of the play field. */
 export const BACKGROUND_COLOR = '#1d1d28';
 
+/** Paddle dimensions (pixels). */
+export const PADDLE_WIDTH = 100;
+export const PADDLE_HEIGHT = 16;
+
+/** Vertical gap between the paddle and the bottom edge of the canvas (pixels). */
+export const PADDLE_Y_OFFSET = 40;
+
+/** Paddle Y position (center), derived from the canvas height and the offset. */
+export const PADDLE_Y = CANVAS_HEIGHT - PADDLE_Y_OFFSET;
+
+/** Keyboard paddle speed (pixels per second). See docs/game-design.md. */
+export const PADDLE_SPEED = 400;
+
+/** Paddle fill color. */
+export const PADDLE_COLOR = 0xf0f0f5;
+
+/** Ball radius (pixels). */
+export const BALL_RADIUS = 8;
+
+/** Constant ball speed (pixels per second). See docs/game-design.md. */
+export const BALL_SPEED = 300;
+
+/** Ball fill color. */
+export const BALL_COLOR = 0xffffff;
+
+/**
+ * Maximum bounce angle off the paddle, in degrees from vertical. A center hit
+ * bounces straight up (0deg); the far edges bounce at +/-this value.
+ */
+export const MAX_BOUNCE_ANGLE_DEG = 60;
+
+/**
+ * Angle (degrees from vertical) the ball launches at, so it does not travel in
+ * a degenerate straight-up/straight-down loop before the player reacts.
+ */
+export const BALL_LAUNCH_ANGLE_DEG = 20;
+
 /**
  * Brick row colors, top to bottom. Point values per row are defined in
  * docs/game-design.md and added by the score-and-lives change.

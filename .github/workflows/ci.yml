@@ -3,8 +3,8 @@ name: CI
 on:
   push:
     branches: [main]
+  # Run CI on all pull requests, including stacked PRs based on feature branches.
   pull_request:
-    branches: [main]
 
 # Cancel in-progress runs for the same ref when a new commit is pushed.
 concurrency:
