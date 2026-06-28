@@ -14,8 +14,7 @@ import type { Paddle } from './Paddle';
  * It starts at rest on the paddle (no velocity); the scene calls
  * {@link launch} on player input. It bounces off the world bounds (the bottom
  * is disabled by the scene) and off the paddle via {@link bounceOffPaddle},
- * which uses the pure {@link paddleBounceVelocity} logic. Its speed ramps up as
- * brick rows are cleared via {@link setSpeed}.
+ * which uses the pure {@link paddleBounceVelocity} logic.
  */
 export class Ball extends Phaser.GameObjects.Arc {
   declare body: Phaser.Physics.Arcade.Body;
@@ -117,5 +116,22 @@ export class Ball extends Phaser.GameObjects.Arc {
       const scale = speed / magnitude;
       this.body.setVelocity(v.x * scale, v.y * scale);
     }
+  }
+
+  /**
+   * Launch this ball into motion at `speed`, angled `angleDeg` off vertical
+   * (upward). Used by the multiball power-up for extra balls; the ball is no
+   * longer resting and otherwise behaves like the original (walls, paddle,
+   * bricks, per-row ramp via {@link setSpeed}). Call after the ball is in its
+   * physics group so the velocity is not reset by `Group.add()`.
+   */
+  launchAt(speed: number, angleDeg: number): void {
+    this.resting = false;
+    this.currentSpeed = speed;
+    const angleRad = (angleDeg * Math.PI) / 180;
+    this.body.setVelocity(
+      Math.sin(angleRad) * speed,
+      -Math.cos(angleRad) * speed,
+    );
   }
 }

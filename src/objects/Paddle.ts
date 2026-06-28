@@ -6,6 +6,7 @@ import {
   PADDLE_SPEED,
   PADDLE_WIDTH,
   PADDLE_Y,
+  WIDE_PADDLE_WIDTH,
 } from '../config';
 import { clamp } from '../systems/clamp';
 
@@ -52,5 +53,17 @@ export class Paddle extends Phaser.GameObjects.Rectangle {
   /** Move the paddle center toward a pointer X position, clamped to bounds. */
   moveToPointer(pointerX: number): void {
     this.x = this.clampX(pointerX);
+  }
+
+  /**
+   * Resize the paddle to its wide or normal width (the wide-paddle power-up),
+   * syncing the Arcade body and re-clamping the center so the full paddle stays
+   * on screen.
+   */
+  setWide(wide: boolean): void {
+    const width = wide ? WIDE_PADDLE_WIDTH : PADDLE_WIDTH;
+    this.setSize(width, PADDLE_HEIGHT);
+    this.body.setSize(width, PADDLE_HEIGHT, true);
+    this.x = this.clampX(this.x);
   }
 }
