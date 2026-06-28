@@ -43,3 +43,24 @@ export function decidePowerUpDrop(
   }
   return selectPowerUpType(rng, types);
 }
+
+/**
+ * Assign power-ups across a grid of `brickCount` bricks at construction time by
+ * running {@link decidePowerUpDrop} once per brick. Returns an array aligned to
+ * the brick order: each entry is the power-up type that brick hides, or `null`
+ * if it hides none. Same probability and weighted selection as a destruction-
+ * time drop — only the timing differs — so it stays pure and unit-testable with
+ * an injected `rng`.
+ */
+export function assignBrickPowerUps(
+  brickCount: number,
+  rng: () => number,
+  chance: number,
+  types: readonly PowerUpDescriptor[],
+): (PowerUpType | null)[] {
+  const assignments: (PowerUpType | null)[] = [];
+  for (let i = 0; i < brickCount; i++) {
+    assignments.push(decidePowerUpDrop(rng, chance, types));
+  }
+  return assignments;
+}
