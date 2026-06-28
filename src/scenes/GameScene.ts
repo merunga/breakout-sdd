@@ -268,7 +268,12 @@ export class GameScene extends Phaser.Scene {
     this.applyEvent({ type: 'level-cleared' });
   };
 
-  /** Handle one ball↔brick contact: destroy the brick, drop, ramp, win. */
+  /**
+   * Handle one ball/bolt↔brick contact. A hard brick that survives the hit is
+   * only chipped (no drop, score, ramp, or win); the brick is destroyed — with
+   * the drop, score, row-clear ramp, and win check — only when the hit empties
+   * its hit points.
+   */
   private onBrickHit(brick: Brick): void {
     // Guard against a single overlap destroying an already-removed brick.
     if (!brick.active) {
@@ -278,7 +283,13 @@ export class GameScene extends Phaser.Scene {
     // spawns where the brick was and the burst matches the brick's color.
     const { x, y } = brick;
     const color = brick.fillColor;
-    const { row, powerUp } = this.bricks.destroy(brick);
+    const result = this.bricks.hit(brick);
+    if (!result.destroyed) {
+      // Survived: light chip feedback only, nothing else changes.
+      this.chipBrick(x, y, color);
+      return;
+    }
+    const { row, powerUp } = result;
     this.events.emit('brick-destroyed', { row });
     // Presentation-only feedback: a short color-matched particle burst.
     this.burstBrick(x, y, color);
@@ -481,6 +492,24 @@ export class GameScene extends Phaser.Scene {
     this.time.delayedCall(BRICK_PARTICLE_LIFESPAN_MS + 100, () =>
       emitter.destroy(),
     );
+  }
+
+  /**
+   * Presentation-only: a small, short particle chip for a hard brick that
+   * survived a hit (fewer, slower particles than {@link burstBrick}). Same
+   * randomness note applies — no `Math.random()` of its own.
+   */
+  private chipBrick(x: number, y: number, color: number): void {
+    const emitter = this.add.particles(x, y, PARTICLE_TEXTURE_KEY, {
+      speed: { min: BRICK_PARTICLE_SPEED_MIN / 2, max: BRICK_PARTICLE_SPEED_MAX / 2 },
+      lifespan: BRICK_PARTICLE_LIFESPAN_MS / 2,
+      scale: { start: BRICK_PARTICLE_SCALE_START / 2, end: 0 },
+      tint: color,
+      emitting: false,
+    });
+    emitter.setDepth(EFFECT_DEPTH);
+    emitter.explode(Math.ceil(BRICK_PARTICLE_COUNT / 3));
+    this.time.delayedCall(BRICK_PARTICLE_LIFESPAN_MS, () => emitter.destroy());
   }
 
   /**

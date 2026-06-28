@@ -105,6 +105,19 @@ export const BRICK_GAP = 8;
 /** Distance from the top of the canvas to the first brick row (pixels). */
 export const BRICK_TOP_OFFSET = 60;
 
+/** Hit points a normal brick starts with. See docs/game-design.md. */
+export const BRICK_DEFAULT_HIT_POINTS = 1;
+
+/** Hit points a hard brick starts with (takes two hits). */
+export const BRICK_HARD_HIT_POINTS = 2;
+
+/**
+ * Row indices (top to bottom) whose bricks are hard (2 HP). Deterministic and
+ * fixed for the run; the top row is hard so the highest-value row is toughest.
+ * See docs/game-design.md.
+ */
+export const HARD_BRICK_ROWS: readonly number[] = [0];
+
 /**
  * Brick row colors, top to bottom (derived from {@link THEME}). Point values
  * per row are in BRICK_ROW_POINTS below; both follow docs/game-design.md.

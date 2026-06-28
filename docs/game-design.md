@@ -21,7 +21,8 @@ Player moves a paddle to bounce a ball that destroys bricks. Clear all bricks ->
 
 ### Brick
 - Grid: 8 columns x 5 rows
-- 1 hit point (variants with 2+ HP are a later change)
+- Hit points: normal bricks have 1; **hard** bricks have 2 (`HARD_BRICK_ROWS`, default the top row). Hard-brick rows are deterministic and fixed for the run.
+- A hit (ball or laser bolt) deals 1 damage. A hard brick's first hit only damages it — no destruction, no power-up drop, no row-clear/score/ramp — and shows a damaged (cracked/darkened) look; its second hit destroys it normally. An undamaged hard brick shows a distinct armored look so its durability reads before any hit.
 - Each row has a distinct color and point value
 
 ## Scoring
