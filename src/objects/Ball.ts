@@ -14,13 +14,17 @@ import type { Paddle } from './Paddle';
  * It starts at rest on the paddle (no velocity); the scene calls
  * {@link launch} on player input. It bounces off the world bounds (the bottom
  * is disabled by the scene) and off the paddle via {@link bounceOffPaddle},
- * which uses the pure {@link paddleBounceVelocity} logic.
+ * which uses the pure {@link paddleBounceVelocity} logic. Its speed ramps up as
+ * brick rows are cleared via {@link setSpeed}.
  */
 export class Ball extends Phaser.GameObjects.Arc {
   declare body: Phaser.Physics.Arcade.Body;
 
   /** Whether the ball is resting on the paddle (not yet launched). */
   private resting = true;
+
+  /** Current speed magnitude; raised as brick rows are cleared. */
+  private currentSpeed = BALL_SPEED;
 
   constructor(scene: Phaser.Scene, x: number, y: number) {
     super(scene, x, y, BALL_RADIUS, 0, 360, false, BALL_COLOR);
@@ -49,9 +53,13 @@ export class Ball extends Phaser.GameObjects.Arc {
     return this.resting;
   }
 
-  /** Park the ball at rest centered above the paddle, clearing its velocity. */
+  /**
+   * Park the ball at rest centered above the paddle, clearing its velocity and
+   * resetting the speed back to the base value.
+   */
   resetOn(paddle: Paddle): void {
     this.resting = true;
+    this.currentSpeed = BALL_SPEED;
     this.body.setVelocity(0, 0);
     this.x = paddle.x;
     this.y = paddle.y - paddle.height / 2 - BALL_RADIUS;
@@ -77,8 +85,8 @@ export class Ball extends Phaser.GameObjects.Arc {
     this.resting = false;
     const angleRad = (BALL_LAUNCH_ANGLE_DEG * Math.PI) / 180;
     this.body.setVelocity(
-      Math.sin(angleRad) * BALL_SPEED,
-      -Math.cos(angleRad) * BALL_SPEED,
+      Math.sin(angleRad) * this.currentSpeed,
+      -Math.cos(angleRad) * this.currentSpeed,
     );
   }
 
@@ -87,8 +95,27 @@ export class Ball extends Phaser.GameObjects.Arc {
     const { vx, vy } = paddleBounceVelocity(
       this.x - paddle.x,
       paddle.width / 2,
-      BALL_SPEED,
+      this.currentSpeed,
     );
     this.body.setVelocity(vx, vy);
+  }
+
+  /** The ball's current speed magnitude. */
+  get speed(): number {
+    return this.currentSpeed;
+  }
+
+  /**
+   * Set a new speed magnitude, rescaling the current velocity so the direction
+   * is preserved. Used by the per-row speed ramp.
+   */
+  setSpeed(speed: number): void {
+    this.currentSpeed = speed;
+    const v = this.body.velocity;
+    const magnitude = Math.hypot(v.x, v.y);
+    if (magnitude > 0) {
+      const scale = speed / magnitude;
+      this.body.setVelocity(v.x * scale, v.y * scale);
+    }
   }
 }
