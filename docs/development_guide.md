@@ -92,19 +92,28 @@ npm run lint:fix
 
 CI runs `format:check` and `lint` on every push and PR and fails on any violation.
 
-## 6. Deployment (GitHub Pages)
+## 6. Deployment (Surge)
 
-The app deploys to GitHub Pages via `.github/workflows/deploy.yml`, which builds the Vite app
-and publishes `dist/`. It runs **automatically on push to `main`** and can be triggered
-**manually** from the Actions tab (`workflow_dispatch`).
+The app deploys to [Surge](https://surge.sh). Surge serves each site at its subdomain **root**,
+so the Vite `base` is `/` (root-served) — `npm run dev` is served the same way.
 
-The deployed site is served at `https://<owner>.github.io/<repo>/` (currently
-`https://merunga.github.io/spec-breaker-backup/`). Because of the project sub-path, the Vite
-`base` is set to `/spec-breaker-backup/` for production builds only — `npm run dev` is unaffected
-and stays root-served.
+**Production** — `https://spec-breaker.surge.sh/`. The `.github/workflows/deploy.yml`
+workflow builds the Vite app and publishes `dist/` to the production site. It runs
+**automatically on push to `main`** and can be triggered **manually** from the Actions tab
+(`workflow_dispatch`). It authenticates with the `SURGE_LOGIN` and `SURGE_TOKEN` repo secrets
+(generate a token with `surge token`). Locally: `npm run deploy`.
 
-> One-time setup: in the repo's **Settings → Pages**, set **Build and deployment → Source** to
-> **GitHub Actions**. The deploy workflow will fail until this is enabled.
+**Per-PR preview** — **every PR gets its own preview URL**, deployed manually and linked in the
+PR description under a **🚀 Live demo** section. The subdomain follows
+`spec-breaker-<NNN>-<slug>.surge.sh` (zero-padded change number + short slug, e.g.
+`spec-breaker-009-extend-power-ups.surge.sh`). Deploy it with:
+
+```bash
+npm run deploy:preview -- spec-breaker-<NNN>-<slug>.surge.sh
+```
+
+> One-time setup: install the Surge CLI (`npm i -g surge`) and log in (`surge login`). CI deploys
+> need the `SURGE_LOGIN` / `SURGE_TOKEN` secrets set in the repo settings.
 
 ## 7. Project layout
 

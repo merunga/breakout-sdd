@@ -17,7 +17,9 @@
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "deploy": "npm run build && npx surge ./dist spec-breaker.surge.sh",
+    "deploy:preview": "npm run build && npx surge ./dist"
   },
   "dependencies": {
     "phaser": "^3.90.0"
