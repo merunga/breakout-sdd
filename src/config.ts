@@ -132,6 +132,12 @@ export const POWERUP_TYPES: readonly PowerUpDescriptor[] = [
   { type: 'multiball', weight: 1, color: 0xffd670, glyph: 'M' },
 ] as const;
 
+/**
+ * Font size (pixels) of the hidden-power-up hint glyph drawn on a brick that
+ * conceals a power-up. The glyph and its color come from {@link POWERUP_TYPES}.
+ */
+export const POWERUP_HINT_FONT_SIZE = 14;
+
 /** Paddle width while the wide-paddle power-up is active (pixels). */
 export const WIDE_PADDLE_WIDTH = 168;
 
