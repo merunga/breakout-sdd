@@ -74,8 +74,8 @@ export const BRICK_GAP = 8;
 export const BRICK_TOP_OFFSET = 60;
 
 /**
- * Brick row colors, top to bottom. Point values per row are defined in
- * docs/game-design.md and added by the score-and-lives change.
+ * Brick row colors, top to bottom. Point values per row are in
+ * BRICK_ROW_POINTS below; both follow docs/game-design.md.
  */
 export const BRICK_ROW_COLORS = [
   0xff5470, // row 1
@@ -84,3 +84,18 @@ export const BRICK_ROW_COLORS = [
   0x70d6ff, // row 4
   0xa0ffa0, // row 5
 ] as const;
+
+/**
+ * Point value awarded per destroyed brick, indexed by row (top to bottom).
+ * See docs/game-design.md scoring table.
+ */
+export const BRICK_ROW_POINTS = [
+  50, // row 1 (top)
+  40, // row 2
+  30, // row 3
+  20, // row 4
+  10, // row 5 (bottom)
+] as const;
+
+/** Number of lives the player starts with. See docs/game-design.md. */
+export const STARTING_LIVES = 3;
