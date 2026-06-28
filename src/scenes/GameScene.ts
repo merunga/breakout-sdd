@@ -9,12 +9,30 @@ import {
   WIDE_PADDLE_DURATION_MS,
   MULTIBALL_EXTRA_COUNT,
   MULTIBALL_ANGLES_DEG,
+  THEME,
+  BRICK_PARTICLE_COUNT,
+  BRICK_PARTICLE_SPEED_MIN,
+  BRICK_PARTICLE_SPEED_MAX,
+  BRICK_PARTICLE_LIFESPAN_MS,
+  BRICK_PARTICLE_SCALE_START,
+  PADDLE_SQUASH_SCALE_Y,
+  PADDLE_SQUASH_MS,
+  BALL_LOST_FLASH_MS,
+  SCREEN_SHAKE_MS,
+  SCREEN_SHAKE_INTENSITY,
   type PowerUpType,
 } from '../config';
+import { Background } from '../objects/Background';
 import { Paddle } from '../objects/Paddle';
 import { Ball } from '../objects/Ball';
 import { BrickGrid, type Brick } from '../objects/BrickGrid';
 import { PowerUp } from '../objects/PowerUp';
+
+/** Runtime-generated (asset-free) texture used for feedback particle bursts. */
+const PARTICLE_TEXTURE_KEY = 'spark';
+const PARTICLE_TEXTURE_RADIUS = 4;
+/** Depth for transient feedback effects: above gameplay, below the HUD scene. */
+const EFFECT_DEPTH = 5;
 import { nextBallSpeed } from '../systems/brickGrid';
 import {
   initialGameState,
@@ -51,6 +69,10 @@ export class GameScene extends Phaser.Scene {
   create(): void {
     this.state = initialGameState();
     this.widePaddleTimer = undefined;
+
+    // Static backdrop behind all gameplay (lowest depth), drawn once.
+    new Background(this);
+    this.ensureParticleTexture();
 
     // Run the UI scene in parallel (overlay), not as a replacement. On a
     // restart the UI scene is still alive, so do not relaunch it.
@@ -140,6 +162,8 @@ export class GameScene extends Phaser.Scene {
       // (launched) ball should bounce.
       if (!ball.isResting) {
         ball.bounceOffPaddle(this.paddle);
+        // Presentation-only feedback: a quick squash on the paddle.
+        this.squashPaddle();
       }
     };
 
@@ -176,6 +200,10 @@ export class GameScene extends Phaser.Scene {
   };
 
   private readonly onBallLost = (): void => {
+    // Presentation-only feedback: a brief danger-tinted flash and bounded shake.
+    const { r, g, b } = Phaser.Display.Color.IntegerToRGB(THEME.danger);
+    this.cameras.main.flash(BALL_LOST_FLASH_MS, r, g, b);
+    this.cameras.main.shake(SCREEN_SHAKE_MS, SCREEN_SHAKE_INTENSITY);
     this.applyEvent({ type: 'ball-lost' });
   };
 
@@ -189,11 +217,14 @@ export class GameScene extends Phaser.Scene {
     if (!brick.active) {
       return;
     }
-    // Capture the position before destruction so a dropped power-up spawns
-    // where the brick was.
+    // Capture the position and color before destruction so a dropped power-up
+    // spawns where the brick was and the burst matches the brick's color.
     const { x, y } = brick;
+    const color = brick.fillColor;
     const { row, powerUp } = this.bricks.destroy(brick);
     this.events.emit('brick-destroyed', { row });
+    // Presentation-only feedback: a short color-matched particle burst.
+    this.burstBrick(x, y, color);
     if (powerUp) {
       this.dropPowerUp(powerUp, x, y);
     }
@@ -275,6 +306,64 @@ export class GameScene extends Phaser.Scene {
       extra.configureBody();
       extra.launchAt(source.speed, angle);
     }
+  }
+
+  /**
+   * Generate the asset-free particle texture once (a small white dot, tinted
+   * per burst). Guarded so a restart does not regenerate it.
+   */
+  private ensureParticleTexture(): void {
+    if (this.textures.exists(PARTICLE_TEXTURE_KEY)) {
+      return;
+    }
+    const size = PARTICLE_TEXTURE_RADIUS * 2;
+    const graphics = this.add.graphics();
+    graphics.fillStyle(0xffffff, 1);
+    graphics.fillCircle(
+      PARTICLE_TEXTURE_RADIUS,
+      PARTICLE_TEXTURE_RADIUS,
+      PARTICLE_TEXTURE_RADIUS,
+    );
+    graphics.generateTexture(PARTICLE_TEXTURE_KEY, size, size);
+    graphics.destroy();
+  }
+
+  /**
+   * Presentation-only: emit a short, self-destructing particle burst in the
+   * destroyed brick's color. Particle randomness is Phaser-internal and runs
+   * after grid construction, so it cannot shift the power-up drop sequence
+   * (which is decided once in {@link BrickGrid}); this code calls no
+   * `Math.random()` of its own.
+   */
+  private burstBrick(x: number, y: number, color: number): void {
+    const emitter = this.add.particles(x, y, PARTICLE_TEXTURE_KEY, {
+      speed: { min: BRICK_PARTICLE_SPEED_MIN, max: BRICK_PARTICLE_SPEED_MAX },
+      lifespan: BRICK_PARTICLE_LIFESPAN_MS,
+      scale: { start: BRICK_PARTICLE_SCALE_START, end: 0 },
+      tint: color,
+      emitting: false,
+    });
+    emitter.setDepth(EFFECT_DEPTH);
+    emitter.explode(BRICK_PARTICLE_COUNT);
+    this.time.delayedCall(BRICK_PARTICLE_LIFESPAN_MS + 100, () =>
+      emitter.destroy(),
+    );
+  }
+
+  /**
+   * Presentation-only: a quick squash-and-recover on the paddle. Scaling is
+   * decorative and does not change the Arcade body dimensions.
+   */
+  private squashPaddle(): void {
+    this.tweens.killTweensOf(this.paddle);
+    this.paddle.setScale(1, 1);
+    this.tweens.add({
+      targets: this.paddle,
+      scaleY: PADDLE_SQUASH_SCALE_Y,
+      duration: PADDLE_SQUASH_MS,
+      yoyo: true,
+      ease: 'Quad.easeOut',
+    });
   }
 
   /**
