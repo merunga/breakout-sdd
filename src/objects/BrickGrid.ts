@@ -8,6 +8,7 @@ import {
   BRICK_TOP_OFFSET,
   BRICK_WIDTH,
   CANVAS_WIDTH,
+  HARD_BRICK_ROWS,
   POWERUP_DROP_CHANCE,
   POWERUP_HINT_ICON_SIZE,
   POWERUP_HINT_PADDING,
@@ -18,18 +19,23 @@ import {
 import { buildBrickGrid } from '../systems/brickGrid';
 import { assignBrickPowerUps } from '../systems/powerUps';
 import { drawPowerUpIcon } from './powerUpIcon';
-import { drawStripeMotif } from './stripeRender';
+import { drawBrickArmor, drawBrickDamage, drawStripeMotif } from './stripeRender';
 
 /** A brick is a static rectangle that carries its grid row in data. */
 export type Brick = Phaser.GameObjects.Rectangle & {
   body: Phaser.Physics.Arcade.StaticBody;
 };
 
-/** What {@link BrickGrid.destroy} reports about the brick it removed. */
-export interface DestroyedBrick {
-  /** The destroyed brick's grid row index (top to bottom). */
+/** What {@link BrickGrid.hit} reports about the brick it damaged or removed. */
+export interface BrickHitResult {
+  /** Whether this hit destroyed the brick (its hit points reached 0). */
+  destroyed: boolean;
+  /** The brick's grid row index (top to bottom). */
   row: number;
-  /** The power-up the brick was hiding, or `null` if it hid none. */
+  /**
+   * The power-up the brick was hiding (only when destroyed), or `null`. A
+   * brick that merely survives the hit reports `null` so nothing drops early.
+   */
   powerUp: PowerUpType | null;
 }
 
@@ -59,6 +65,7 @@ export class BrickGrid {
       topOffset: BRICK_TOP_OFFSET,
       canvasWidth: CANVAS_WIDTH,
       colors: BRICK_ROW_COLORS,
+      hardRows: HARD_BRICK_ROWS,
     });
 
     // Decide, once, which bricks hide a power-up (and which type). Aligned to
@@ -85,6 +92,16 @@ export class BrickGrid {
       drawStripeMotif(decor, BRICK_WIDTH, BRICK_HEIGHT, d.color);
       brick.setData('decor', decor);
       brick.setData('row', d.row);
+      brick.setData('hitPoints', d.hitPoints);
+
+      // Hard bricks (2+ HP) carry an extra overlay that starts armored and
+      // switches to a damaged look once they survive a hit. Stored so hit()
+      // can redraw or destroy it.
+      if (d.hitPoints > 1) {
+        const armor = scene.add.graphics({ x: d.x, y: d.y });
+        drawBrickArmor(armor, BRICK_WIDTH, BRICK_HEIGHT, d.color);
+        brick.setData('armor', armor);
+      }
 
       const powerUp = assignments[i] ?? null;
       brick.setData('powerUp', powerUp);
@@ -139,11 +156,28 @@ export class BrickGrid {
   }
 
   /**
-   * Destroy one brick (and its hint glyph, if any) and report its row and the
-   * power-up it was hiding so the scene can drop the pre-assigned pickup.
+   * Apply one point of damage to a brick. Decrements its hit points; if any
+   * remain, the brick survives with a damaged look and reports
+   * `{ destroyed: false, powerUp: null }` (so nothing drops early). When the
+   * hit empties its hit points, the brick (and its overlays) is destroyed and
+   * its row and hidden power-up are reported so the scene can drop the pickup.
    */
-  destroy(brick: Brick): DestroyedBrick {
+  hit(brick: Brick): BrickHitResult {
     const row = brick.getData('row') as number;
+    const remaining = (brick.getData('hitPoints') as number) - 1;
+    brick.setData('hitPoints', remaining);
+
+    if (remaining > 0) {
+      // Survived: switch the overlay to the damaged treatment.
+      const armor = brick.getData('armor') as
+        | Phaser.GameObjects.Graphics
+        | undefined;
+      if (armor) {
+        drawBrickDamage(armor, BRICK_WIDTH, BRICK_HEIGHT, brick.fillColor);
+      }
+      return { destroyed: false, row, powerUp: null };
+    }
+
     const powerUp = (brick.getData('powerUp') as PowerUpType | null) ?? null;
     const hintText = brick.getData('hintText') as
       | Phaser.GameObjects.Graphics
@@ -151,9 +185,13 @@ export class BrickGrid {
     const decor = brick.getData('decor') as
       | Phaser.GameObjects.Graphics
       | undefined;
+    const armor = brick.getData('armor') as
+      | Phaser.GameObjects.Graphics
+      | undefined;
     hintText?.destroy();
     decor?.destroy();
+    armor?.destroy();
     brick.destroy();
-    return { row, powerUp };
+    return { destroyed: true, row, powerUp };
   }
 }
