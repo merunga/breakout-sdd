@@ -77,7 +77,11 @@ export function drawBrickArmor(
   for (const sx of [-1, 1]) {
     for (const sy of [-1, 1]) {
       graphics.fillStyle(rivetColor, 1);
-      graphics.fillCircle(sx * (width / 2 - offset), sy * (height / 2 - offset), rivet);
+      graphics.fillCircle(
+        sx * (width / 2 - offset),
+        sy * (height / 2 - offset),
+        rivet,
+      );
     }
   }
 }

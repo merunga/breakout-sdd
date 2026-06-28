@@ -37,6 +37,12 @@ export class Ball extends Phaser.GameObjects.Arc {
   /** Whether the slow-ball effect is currently dampening this ball. */
   private slowed = false;
 
+  /**
+   * The speed the ball is parked/launched at when reset on the paddle. Defaults
+   * to {@link BALL_SPEED}; the scene raises it per level (see levelStartSpeed).
+   */
+  private startSpeed = BALL_SPEED;
+
   constructor(scene: Phaser.Scene, x: number, y: number) {
     super(scene, x, y, BALL_RADIUS, 0, 360, false, BALL_COLOR);
     scene.add.existing(this);
@@ -76,12 +82,25 @@ export class Ball extends Phaser.GameObjects.Arc {
    */
   resetOn(paddle: Paddle): void {
     this.resting = true;
-    this.currentSpeed = BALL_SPEED;
-    this.normalSpeed = BALL_SPEED;
+    this.currentSpeed = this.startSpeed;
+    this.normalSpeed = this.startSpeed;
     this.slowed = false;
     this.body.setVelocity(0, 0);
     this.x = paddle.x;
     this.y = paddle.y - paddle.height / 2 - BALL_RADIUS;
+  }
+
+  /**
+   * Set the speed the ball starts each life at (the per-level start speed). When
+   * the ball is resting, its live and target speeds adopt it immediately so the
+   * next launch uses it; otherwise it takes effect on the next {@link resetOn}.
+   */
+  setStartSpeed(speed: number): void {
+    this.startSpeed = speed;
+    if (this.resting) {
+      this.currentSpeed = speed;
+      this.normalSpeed = speed;
+    }
   }
 
   /**

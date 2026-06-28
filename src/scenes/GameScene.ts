@@ -33,6 +33,7 @@ import { Ball } from '../objects/Ball';
 import { Bolt } from '../objects/Bolt';
 import { BrickGrid, type Brick } from '../objects/BrickGrid';
 import { PowerUp } from '../objects/PowerUp';
+import { getLevel, levelStartSpeed } from '../systems/levels';
 
 /** Runtime-generated (asset-free) texture used for feedback particle bursts. */
 const PARTICLE_TEXTURE_KEY = 'spark';
@@ -65,6 +66,12 @@ export class GameScene extends Phaser.Scene {
   private bricks!: BrickGrid;
   private cursors!: Phaser.Types.Input.Keyboard.CursorKeys;
   private launchKey!: Phaser.Input.Keyboard.Key;
+  /** Hidden developer/QA chord (Shift+L) that completes the current level. */
+  private skipLevelKey!: Phaser.Input.Keyboard.Key;
+  private shiftKey!: Phaser.Input.Keyboard.Key;
+  /** Ball↔brick and bolt↔brick colliders, re-created when a level rebuilds. */
+  private ballBrickCollider!: Phaser.Physics.Arcade.Collider;
+  private boltBrickCollider!: Phaser.Physics.Arcade.Collider;
   private state!: GameState;
   private widePaddleTimer: Phaser.Time.TimerEvent | undefined;
   private laserTimer: Phaser.Time.TimerEvent | undefined;
@@ -138,27 +145,44 @@ export class GameScene extends Phaser.Scene {
     this.balls = this.physics.add.group();
     this.powerUps = this.physics.add.group();
     this.bolts = this.physics.add.group();
-    this.bricks = new BrickGrid(this);
+    this.bricks = new BrickGrid(
+      this,
+      getLevel(this.state.level),
+      this.state.level,
+    );
 
     // Start a single ball at rest on the paddle. Re-apply the body config after
     // the group add, which resets bounce/world-bounds/gravity to defaults.
     const ball = new Ball(this, this.paddle.x, this.paddle.y);
     this.balls.add(ball);
     ball.configureBody();
+    ball.setStartSpeed(levelStartSpeed(this.state.level));
     ball.resetOn(this.paddle);
 
     // Group colliders cover every ball, including ones added later by
-    // multiball. Each falling power-up overlaps the paddle to be caught.
+    // multiball. Each falling power-up overlaps the paddle to be caught. The
+    // brick colliders are stored so a level rebuild can re-target the new grid.
     this.physics.add.collider(this.balls, this.paddle, this.onBallPaddle);
-    this.physics.add.collider(this.balls, this.bricks.group, this.onBallBrick);
+    this.ballBrickCollider = this.physics.add.collider(
+      this.balls,
+      this.bricks.group,
+      this.onBallBrick,
+    );
     this.physics.add.overlap(this.powerUps, this.paddle, this.onPowerUpCaught);
     // Laser bolts damage bricks on contact (consumed, no reflection).
-    this.physics.add.overlap(this.bolts, this.bricks.group, this.onBoltBrick);
+    this.boltBrickCollider = this.physics.add.overlap(
+      this.bolts,
+      this.bricks.group,
+      this.onBoltBrick,
+    );
 
     const keyboard = this.input.keyboard;
     if (keyboard) {
       this.cursors = keyboard.createCursorKeys();
       this.launchKey = keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.SPACE);
+      // Hidden dev/QA level-skip chord (Shift+L). Not a documented control.
+      this.skipLevelKey = keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.L);
+      this.shiftKey = keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.SHIFT);
     }
 
     this.input.on('pointermove', (pointer: Phaser.Input.Pointer) => {
@@ -174,6 +198,7 @@ export class GameScene extends Phaser.Scene {
     // listening and resets; on first boot it self-initializes from config.
     this.events.emit('score-changed', { score: this.state.score });
     this.events.emit('lives-changed', { lives: this.state.lives });
+    this.events.emit('level-changed', { level: this.state.level });
   }
 
   /** All balls currently in the group, as a stable snapshot array. */
@@ -250,6 +275,15 @@ export class GameScene extends Phaser.Scene {
     if (this.state.status === 'over' && previous.status !== 'over') {
       this.events.emit('game-over', { score: this.state.score });
     }
+    // Final level cleared: surface Victory. The reducer keeps `level` at
+    // TOTAL_LEVELS, so this is the only branch that fires (no advance).
+    if (this.state.status === 'won' && previous.status !== 'won') {
+      this.events.emit('game-won', { score: this.state.score });
+    }
+    // A non-final level was cleared: rebuild the board for the new level.
+    if (this.state.level !== previous.level) {
+      this.advanceToLevel(this.state.level);
+    }
   }
 
   private readonly onBrickDestroyed = (payload: { row: number }): void => {
@@ -307,7 +341,7 @@ export class GameScene extends Phaser.Scene {
     }
 
     if (this.bricks.remaining() === 0) {
-      this.win();
+      this.clearLevel();
     }
   }
 
@@ -501,7 +535,10 @@ export class GameScene extends Phaser.Scene {
    */
   private chipBrick(x: number, y: number, color: number): void {
     const emitter = this.add.particles(x, y, PARTICLE_TEXTURE_KEY, {
-      speed: { min: BRICK_PARTICLE_SPEED_MIN / 2, max: BRICK_PARTICLE_SPEED_MAX / 2 },
+      speed: {
+        min: BRICK_PARTICLE_SPEED_MIN / 2,
+        max: BRICK_PARTICLE_SPEED_MAX / 2,
+      },
       lifespan: BRICK_PARTICLE_LIFESPAN_MS / 2,
       scale: { start: BRICK_PARTICLE_SCALE_START / 2, end: 0 },
       tint: color,
@@ -529,10 +566,11 @@ export class GameScene extends Phaser.Scene {
   }
 
   /**
-   * Win state: stop every ball and emit `level-cleared`. The UI scene renders
-   * the Victory screen in response.
+   * All bricks cleared: stop every ball and emit `level-cleared`. The reducer
+   * turns this into a level advance (rebuilding the board) or, on the final
+   * level, the terminal Victory state.
    */
-  private win(): void {
+  private clearLevel(): void {
     if (this.state.status !== 'playing') {
       return;
     }
@@ -540,6 +578,71 @@ export class GameScene extends Phaser.Scene {
       ball.body.setVelocity(0, 0);
     }
     this.events.emit('level-cleared');
+  }
+
+  /**
+   * Advance to `level`: tear down all transient entities and effects (as a
+   * restart does, but keeping score, lives, and status), rebuild the brick grid
+   * for the new level, re-target the brick colliders at the new group, reset a
+   * single ball on the paddle at the level's start speed, and announce the
+   * change so the HUD updates and shows the "LEVEL n" banner.
+   */
+  private advanceToLevel(level: number): void {
+    this.resetTransientEntities();
+
+    // Rebuild the grid: tear the old one down via BrickGrid.destroy() so any
+    // remaining bricks' overlays go with it (the developer skip can leave bricks
+    // in play), then re-target the stored brick colliders at the fresh group.
+    this.ballBrickCollider.destroy();
+    this.boltBrickCollider.destroy();
+    this.bricks.destroy();
+    this.bricks = new BrickGrid(this, getLevel(level), level);
+    this.ballBrickCollider = this.physics.add.collider(
+      this.balls,
+      this.bricks.group,
+      this.onBallBrick,
+    );
+    this.boltBrickCollider = this.physics.add.overlap(
+      this.bolts,
+      this.bricks.group,
+      this.onBoltBrick,
+    );
+
+    // A fresh single ball at the new level's starting speed.
+    const ball = new Ball(this, this.paddle.x, this.paddle.y);
+    this.balls.add(ball);
+    ball.configureBody();
+    ball.setStartSpeed(levelStartSpeed(level));
+    ball.resetOn(this.paddle);
+
+    this.events.emit('level-changed', { level });
+  }
+
+  /**
+   * Tear down every transient entity and active power-up effect so a level
+   * begins fresh: cancel effect timers and reset their flags, release and clear
+   * sticky-held balls, reset the paddle width, and remove all balls, falling
+   * power-ups, and bolts. Score, lives, and status are untouched.
+   */
+  private resetTransientEntities(): void {
+    this.widePaddleTimer?.remove(false);
+    this.widePaddleTimer = undefined;
+    this.laserTimer?.remove(false);
+    this.laserTimer = undefined;
+    this.slowBallTimer?.remove(false);
+    this.slowBallTimer = undefined;
+    this.stickyTimer?.remove(false);
+    this.stickyTimer = undefined;
+    this.laserActive = false;
+    this.slowBallActive = false;
+    this.stickyActive = false;
+    this.lastBoltAt = 0;
+    this.heldBalls.clear();
+
+    this.paddle.setWide(false);
+    this.balls.clear(true, true);
+    this.powerUps.clear(true, true);
+    this.bolts.clear(true, true);
   }
 
   override update(_time: number, delta: number): void {
@@ -558,6 +661,16 @@ export class GameScene extends Phaser.Scene {
 
     if (this.launchKey && Phaser.Input.Keyboard.JustDown(this.launchKey)) {
       this.onFireInput();
+    }
+
+    // Hidden dev/QA shortcut: Shift+L completes the current level via the real
+    // completion path (advance + banner, or Victory after the final level).
+    if (
+      this.shiftKey?.isDown &&
+      this.skipLevelKey &&
+      Phaser.Input.Keyboard.JustDown(this.skipLevelKey)
+    ) {
+      this.clearLevel();
     }
 
     // Keep any resting ball glued to the paddle.
