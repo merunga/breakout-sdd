@@ -501,7 +501,10 @@ export class GameScene extends Phaser.Scene {
    */
   private chipBrick(x: number, y: number, color: number): void {
     const emitter = this.add.particles(x, y, PARTICLE_TEXTURE_KEY, {
-      speed: { min: BRICK_PARTICLE_SPEED_MIN / 2, max: BRICK_PARTICLE_SPEED_MAX / 2 },
+      speed: {
+        min: BRICK_PARTICLE_SPEED_MIN / 2,
+        max: BRICK_PARTICLE_SPEED_MAX / 2,
+      },
       lifespan: BRICK_PARTICLE_LIFESPAN_MS / 2,
       scale: { start: BRICK_PARTICLE_SCALE_START / 2, end: 0 },
       tint: color,
