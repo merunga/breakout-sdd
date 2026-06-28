@@ -1,13 +1,9 @@
 /// <reference types="vitest/config" />
 import { defineConfig } from 'vite';
 
-// GitHub Pages serves this project under /<repo>/. The base path is only
-// applied to the production build; `npm run dev` stays root-served. If the
-// repo is renamed, update this single value.
-const GITHUB_PAGES_BASE = '/spec-breaker-backup/';
-
-export default defineConfig(({ command }) => ({
-  base: command === 'build' ? GITHUB_PAGES_BASE : '/',
+export default defineConfig({
+  // Surge serves the site at its subdomain root, so the default base ('/') is
+  // correct for both `npm run dev` and the production build.
   // Phaser is large; keep dependency pre-bundling explicit for faster dev startup.
   optimizeDeps: {
     include: ['phaser'],
@@ -22,4 +18,4 @@ export default defineConfig(({ command }) => ({
       include: ['src/systems/**/*.ts'],
     },
   },
-}));
+});
