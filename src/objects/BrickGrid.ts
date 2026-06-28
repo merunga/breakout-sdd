@@ -19,7 +19,11 @@ import {
 import { buildBrickGrid } from '../systems/brickGrid';
 import { assignBrickPowerUps } from '../systems/powerUps';
 import { drawPowerUpIcon } from './powerUpIcon';
-import { drawBrickArmor, drawBrickDamage, drawStripeMotif } from './stripeRender';
+import {
+  drawBrickArmor,
+  drawBrickDamage,
+  drawStripeMotif,
+} from './stripeRender';
 
 /** A brick is a static rectangle that carries its grid row in data. */
 export type Brick = Phaser.GameObjects.Rectangle & {
