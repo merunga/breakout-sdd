@@ -1,20 +1,30 @@
 import Phaser from 'phaser';
-import { CANVAS_WIDTH, CANVAS_HEIGHT } from '../config';
+import {
+  CANVAS_WIDTH,
+  CANVAS_HEIGHT,
+  BALL_SPEED_MAX,
+  BALL_SPEED_ROW_INCREMENT,
+} from '../config';
 import { Paddle } from '../objects/Paddle';
 import { Ball } from '../objects/Ball';
+import { BrickGrid, type Brick } from '../objects/BrickGrid';
+import { nextBallSpeed } from '../systems/brickGrid';
 
 /**
  * Gameplay scene: physics, collisions, and game objects.
  *
- * Owns the paddle and the ball, wires keyboard/pointer input, and bounces the
- * ball off the paddle (position-dependent angle) and the world bounds. The
+ * Owns the paddle, the ball, and the brick grid, wires keyboard/pointer input,
+ * and bounces the ball off the paddle, the bricks, and the world bounds. The
  * bottom edge is open: a ball that exits it is lost (`ball-lost`) and reset on
- * the paddle. Bricks and scoring are added by later changes. Launches the UI
- * scene as an overlay HUD.
+ * the paddle. Destroying a brick emits `brick-destroyed { row }`; clearing a
+ * full row speeds the ball up (capped); clearing every brick emits
+ * `level-cleared`. Scoring is added by a later change. Launches the UI scene as
+ * an overlay HUD.
  */
 export class GameScene extends Phaser.Scene {
   private paddle!: Paddle;
   private ball!: Ball;
+  private bricks!: BrickGrid;
   private cursors!: Phaser.Types.Input.Keyboard.CursorKeys;
   private launchKey!: Phaser.Input.Keyboard.Key;
 
@@ -33,8 +43,10 @@ export class GameScene extends Phaser.Scene {
     this.paddle = new Paddle(this);
     this.ball = new Ball(this, this.paddle.x, this.paddle.y);
     this.ball.resetOn(this.paddle);
+    this.bricks = new BrickGrid(this);
 
     this.physics.add.collider(this.ball, this.paddle, this.onBallPaddle);
+    this.physics.add.collider(this.ball, this.bricks.group, this.onBallBrick);
 
     const keyboard = this.input.keyboard;
     if (keyboard) {
@@ -50,8 +62,8 @@ export class GameScene extends Phaser.Scene {
     });
   }
 
-  // Arrow property: a stable bound reference for the collider callback (and to
-  // satisfy @typescript-eslint/unbound-method).
+  // Arrow properties: stable bound references for the collider callbacks (and
+  // to satisfy @typescript-eslint/unbound-method).
   private readonly onBallPaddle: Phaser.Types.Physics.Arcade.ArcadePhysicsCallback =
     (objA, objB) => {
       const ball = (objA instanceof Ball ? objA : objB) as Ball;
@@ -61,6 +73,43 @@ export class GameScene extends Phaser.Scene {
         ball.bounceOffPaddle(this.paddle);
       }
     };
+
+  private readonly onBallBrick: Phaser.Types.Physics.Arcade.ArcadePhysicsCallback =
+    (objA, objB) => {
+      const brick = (objA instanceof Ball ? objB : objA) as Brick;
+      this.onBrickHit(brick);
+    };
+
+  /** Handle one ball↔brick contact: destroy the brick, ramp speed, win. */
+  private onBrickHit(brick: Brick): void {
+    // Guard against a single overlap destroying an already-removed brick.
+    if (!brick.active) {
+      return;
+    }
+    const row = this.bricks.destroy(brick);
+    this.events.emit('brick-destroyed', { row });
+
+    // Clearing a full row speeds the ball up (capped).
+    if (this.bricks.remainingInRow(row) === 0) {
+      this.ball.setSpeed(
+        nextBallSpeed(
+          this.ball.speed,
+          BALL_SPEED_ROW_INCREMENT,
+          BALL_SPEED_MAX,
+        ),
+      );
+    }
+
+    if (this.bricks.remaining() === 0) {
+      this.win();
+    }
+  }
+
+  /** Win state: stop the ball and emit `level-cleared`. */
+  private win(): void {
+    this.ball.body.setVelocity(0, 0);
+    this.events.emit('level-cleared');
+  }
 
   override update(_time: number, delta: number): void {
     let direction: -1 | 0 | 1 = 0;
