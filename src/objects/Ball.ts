@@ -1,0 +1,94 @@
+import Phaser from 'phaser';
+import {
+  BALL_COLOR,
+  BALL_LAUNCH_ANGLE_DEG,
+  BALL_RADIUS,
+  BALL_SPEED,
+} from '../config';
+import { paddleBounceVelocity } from '../systems/bounceAngle';
+import type { Paddle } from './Paddle';
+
+/**
+ * The ball: a generated circle with an Arcade body.
+ *
+ * It starts at rest on the paddle (no velocity); the scene calls
+ * {@link launch} on player input. It bounces off the world bounds (the bottom
+ * is disabled by the scene) and off the paddle via {@link bounceOffPaddle},
+ * which uses the pure {@link paddleBounceVelocity} logic.
+ */
+export class Ball extends Phaser.GameObjects.Arc {
+  declare body: Phaser.Physics.Arcade.Body;
+
+  /** Whether the ball is resting on the paddle (not yet launched). */
+  private resting = true;
+
+  constructor(scene: Phaser.Scene, x: number, y: number) {
+    super(scene, x, y, BALL_RADIUS, 0, 360, false, BALL_COLOR);
+    scene.add.existing(this);
+    scene.physics.add.existing(this);
+    this.configureBody();
+  }
+
+  /**
+   * Apply the ball's Arcade body settings. Must be re-applied after the scene
+   * adds the ball to its physics group, because `Group.add()` resets bounce,
+   * world-bounds collision, and gravity to the group defaults.
+   */
+  configureBody(): void {
+    this.body.setAllowGravity(false);
+    this.body.setCollideWorldBounds(true);
+    this.body.setBounce(1, 1);
+    // The bottom world edge does not bounce the ball (loss is detected by the
+    // scene); that is configured on the world via setBoundsCollision, not here.
+    // Disabling the body's down face would also stop the ball colliding with
+    // the paddle from above, so it must stay enabled.
+    this.body.setCircle(BALL_RADIUS);
+  }
+
+  get isResting(): boolean {
+    return this.resting;
+  }
+
+  /** Park the ball at rest centered above the paddle, clearing its velocity. */
+  resetOn(paddle: Paddle): void {
+    this.resting = true;
+    this.body.setVelocity(0, 0);
+    this.x = paddle.x;
+    this.y = paddle.y - paddle.height / 2 - BALL_RADIUS;
+  }
+
+  /** Keep the ball glued above the paddle while resting. */
+  followPaddle(paddle: Paddle): void {
+    if (!this.resting) {
+      return;
+    }
+    this.x = paddle.x;
+    this.y = paddle.y - paddle.height / 2 - BALL_RADIUS;
+  }
+
+  /**
+   * Launch the ball upward at BALL_SPEED, angled slightly off vertical so it
+   * does not loop straight up and down. No-op if already launched.
+   */
+  launch(): void {
+    if (!this.resting) {
+      return;
+    }
+    this.resting = false;
+    const angleRad = (BALL_LAUNCH_ANGLE_DEG * Math.PI) / 180;
+    this.body.setVelocity(
+      Math.sin(angleRad) * BALL_SPEED,
+      -Math.cos(angleRad) * BALL_SPEED,
+    );
+  }
+
+  /** Apply a position-dependent bounce off the paddle, preserving speed. */
+  bounceOffPaddle(paddle: Paddle): void {
+    const { vx, vy } = paddleBounceVelocity(
+      this.x - paddle.x,
+      paddle.width / 2,
+      BALL_SPEED,
+    );
+    this.body.setVelocity(vx, vy);
+  }
+}
