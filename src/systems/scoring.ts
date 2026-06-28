@@ -19,6 +19,7 @@ export interface GameState {
 export type GameEvent =
   | { type: 'brick-destroyed'; row: number }
   | { type: 'ball-lost' }
+  | { type: 'extra-life' }
   | { type: 'level-cleared' };
 
 /** Fresh state for a new game: score 0, full lives, playing. */
@@ -49,6 +50,8 @@ export function reduceGameState(state: GameState, event: GameEvent): GameState {
       const lives = state.lives - 1;
       return { ...state, lives, status: lives <= 0 ? 'over' : 'playing' };
     }
+    case 'extra-life':
+      return { ...state, lives: state.lives + 1 };
     case 'level-cleared':
       return { ...state, status: 'won' };
   }

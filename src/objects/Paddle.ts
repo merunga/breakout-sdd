@@ -73,4 +73,9 @@ export class Paddle extends Phaser.GameObjects.Container {
     this.body.setSize(width, PADDLE_HEIGHT, true);
     this.x = this.clampX(this.x);
   }
+
+  /** World Y of the paddle's top edge, where laser bolts spawn. */
+  get topY(): number {
+    return this.y - this.height / 2;
+  }
 }
