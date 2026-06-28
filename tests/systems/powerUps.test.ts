@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
+  assignBrickPowerUps,
   decidePowerUpDrop,
   selectPowerUpType,
 } from '../../src/systems/powerUps';
@@ -55,5 +56,50 @@ describe('selectPowerUpType', () => {
   it('falls back to the last type at the very top of the range', () => {
     // rng() === 1 -> target === totalWeight, so no bucket strictly contains it.
     expect(selectPowerUpType(seqRng([1]), TYPES)).toBe('multiball');
+  });
+});
+
+describe('assignBrickPowerUps', () => {
+  it('returns exactly one assignment per brick', () => {
+    const result = assignBrickPowerUps(
+      5,
+      seqRng([0.9, 0.9, 0.9, 0.9, 0.9]),
+      0.25,
+      TYPES,
+    );
+    expect(result).toHaveLength(5);
+  });
+
+  it('assigns a type only where the chance-gate value is below the chance', () => {
+    // Per brick decidePowerUpDrop consumes: one rng() for the gate, then (on a
+    // drop) one rng() for the type. Brick 0 drops (gate 0.1 -> type 0.0=W);
+    // brick 1 drops nothing (gate 0.9); brick 2 drops (gate 0.0 -> type 0.5=M).
+    const result = assignBrickPowerUps(
+      3,
+      seqRng([0.1, 0.0, 0.9, 0.0, 0.5]),
+      0.25,
+      TYPES,
+    );
+    expect(result).toEqual(['wide-paddle', null, 'multiball']);
+  });
+
+  it('assigns nothing to every brick when no gate value clears the chance', () => {
+    const result = assignBrickPowerUps(
+      4,
+      seqRng([0.5, 0.6, 0.7, 0.8]),
+      0.25,
+      TYPES,
+    );
+    expect(result).toEqual([null, null, null, null]);
+  });
+
+  it('respects weighted type selection on a drop', () => {
+    // total weight 4; gate 0.0 drops, type value 0.76 -> r=3.04 -> multiball.
+    const result = assignBrickPowerUps(1, seqRng([0.0, 0.76]), 0.25, WEIGHTED);
+    expect(result).toEqual(['multiball']);
+  });
+
+  it('returns an empty array for an empty grid', () => {
+    expect(assignBrickPowerUps(0, seqRng([]), 0.25, TYPES)).toEqual([]);
   });
 });

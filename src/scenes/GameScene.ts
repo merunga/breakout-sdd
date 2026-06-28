@@ -4,7 +4,6 @@ import {
   CANVAS_HEIGHT,
   BALL_SPEED_MAX,
   BALL_SPEED_ROW_INCREMENT,
-  POWERUP_DROP_CHANCE,
   POWERUP_HEIGHT,
   POWERUP_TYPES,
   WIDE_PADDLE_DURATION_MS,
@@ -17,7 +16,6 @@ import { Ball } from '../objects/Ball';
 import { BrickGrid, type Brick } from '../objects/BrickGrid';
 import { PowerUp } from '../objects/PowerUp';
 import { nextBallSpeed } from '../systems/brickGrid';
-import { decidePowerUpDrop } from '../systems/powerUps';
 import {
   initialGameState,
   reduceGameState,
@@ -194,9 +192,11 @@ export class GameScene extends Phaser.Scene {
     // Capture the position before destruction so a dropped power-up spawns
     // where the brick was.
     const { x, y } = brick;
-    const row = this.bricks.destroy(brick);
+    const { row, powerUp } = this.bricks.destroy(brick);
     this.events.emit('brick-destroyed', { row });
-    this.maybeDropPowerUp(x, y);
+    if (powerUp) {
+      this.dropPowerUp(powerUp, x, y);
+    }
 
     // Clearing a full row speeds every ball up (capped).
     if (this.bricks.remainingInRow(row) === 0) {
@@ -212,16 +212,12 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
-  /** Maybe spawn a falling power-up at the given position (pure RNG-driven). */
-  private maybeDropPowerUp(x: number, y: number): void {
-    const type = decidePowerUpDrop(
-      Math.random,
-      POWERUP_DROP_CHANCE,
-      POWERUP_TYPES,
-    );
-    if (!type) {
-      return;
-    }
+  /**
+   * Spawn the brick's pre-assigned falling power-up at the given position. The
+   * drop decision was made at grid construction (see {@link BrickGrid}); this
+   * only realizes it, so no randomness is rolled here.
+   */
+  private dropPowerUp(type: PowerUpType, x: number, y: number): void {
     const descriptor = POWERUP_TYPES.find((d) => d.type === type);
     if (!descriptor) {
       return;
