@@ -2,18 +2,19 @@ import Phaser from 'phaser';
 import {
   POWERUP_FALL_SPEED,
   POWERUP_HEIGHT,
-  POWERUP_HIGHLIGHT_AMOUNT,
+  POWERUP_ICON_SIZE,
   POWERUP_WIDTH,
   THEME,
   type PowerUpDescriptor,
   type PowerUpType,
 } from '../config';
-import { lighten, toCssColor } from '../systems/color';
+import { drawPowerUpIcon } from './powerUpIcon';
+import { drawStripeMotif } from './stripeRender';
 
 /**
- * A falling power-up pickup: a generated (asset-free) colored capsule with a
- * single-glyph label, rendered as a {@link Phaser.GameObjects.Container} with
- * an Arcade body. It spawns at a destroyed brick and falls straight down at
+ * A falling power-up pickup: a generated (asset-free) striped capsule with a
+ * per-type icon, rendered as a {@link Phaser.GameObjects.Container} with an
+ * Arcade body. It spawns at a destroyed brick and falls straight down at
  * {@link POWERUP_FALL_SPEED}; the scene catches it with a paddle collider and
  * removes it (or removes it when it exits the bottom edge).
  */
@@ -32,25 +33,14 @@ export class PowerUp extends Phaser.GameObjects.Container {
     super(scene, x, y);
     this.powerUpType = descriptor.type;
 
-    const capsule = new Phaser.GameObjects.Rectangle(
-      scene,
-      0,
-      0,
-      POWERUP_WIDTH,
-      POWERUP_HEIGHT,
-      descriptor.color,
-    );
-    // Decorative lit border (visual only — the body is sized in startFalling()).
-    capsule.setStrokeStyle(
-      2,
-      lighten(descriptor.color, POWERUP_HIGHLIGHT_AMOUNT),
-    );
-    const label = new Phaser.GameObjects.Text(scene, 0, 0, descriptor.glyph, {
-      fontFamily: 'monospace',
-      fontSize: '12px',
-      color: toCssColor(THEME.background),
-    }).setOrigin(0.5);
-    this.add([capsule, label]);
+    // Striped capsule in the power-up's accent color (visual only — the body is
+    // sized in startFalling()), consistent with the shared stripe motif, with
+    // the per-type icon drawn dark on top for contrast.
+    const capsule = scene.add.graphics();
+    drawStripeMotif(capsule, POWERUP_WIDTH, POWERUP_HEIGHT, descriptor.color);
+    const icon = scene.add.graphics();
+    drawPowerUpIcon(icon, descriptor.type, THEME.background, POWERUP_ICON_SIZE);
+    this.add([capsule, icon]);
 
     scene.add.existing(this);
     scene.physics.add.existing(this);

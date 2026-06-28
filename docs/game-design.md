@@ -44,7 +44,7 @@ Player moves a paddle to bounce a ball that destroys bricks. Clear all bricks ->
 
 - When the brick grid is built, each brick has a **25%** chance (`POWERUP_DROP_CHANCE`) of being assigned a hidden power-up, chosen by weighted selection. A brick that hides a power-up shows its glyph in the power-up's color **before** it is destroyed (a hint of what's inside); a destroyed brick then drops its pre-assigned power-up (or nothing). Assignment is decided once at grid construction, not rolled per hit — so which bricks drop, and what, is visible and fixed for the run.
 - The dropped power-up falls straight down at 160 px/s and is caught with the paddle. Uncaught power-ups that leave the bottom edge are discarded.
-- Each type is identified by a distinct color **and** a single-letter glyph — used both for the on-brick hint and the falling pickup.
+- Each type has a distinct color and a single-letter glyph id (`W`/`M`). Visually, both the on-brick hint (shown in the brick's top-left corner) and the falling pickup display an asset-free **icon** for the type — a presentation detail only; the color, effects, and drop determinism are unchanged.
 
 | Power-up | Glyph | Effect |
 |---|---|---|
