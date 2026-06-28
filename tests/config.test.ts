@@ -43,8 +43,8 @@ describe('theme derivation', () => {
     expect(BRICK_ROW_COLORS).toBe(THEME.brickRows);
   });
 
-  it('keeps five visually distinct brick rows', () => {
-    expect(BRICK_ROW_COLORS).toHaveLength(5);
-    expect(new Set(BRICK_ROW_COLORS).size).toBe(5);
+  it('keeps eight visually distinct brick rows', () => {
+    expect(BRICK_ROW_COLORS).toHaveLength(8);
+    expect(new Set(BRICK_ROW_COLORS).size).toBe(8);
   });
 });

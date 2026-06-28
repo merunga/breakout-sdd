@@ -3,21 +3,32 @@ import {
   BRICK_COLS,
   BRICK_GAP,
   BRICK_HEIGHT,
-  BRICK_ROWS,
   BRICK_ROW_COLORS,
   BRICK_TOP_OFFSET,
   BRICK_WIDTH,
   CANVAS_WIDTH,
-  HARD_BRICK_ROWS,
+  EXTRA_LIFE_MAX_PER_LEVEL,
+  EXTRA_LIFE_MIN_LEVEL,
+  MAX_POWERUPS_LEVEL_1,
+  MAX_POWERUPS_LEVEL_STEP,
   POWERUP_DROP_CHANCE,
   POWERUP_HINT_ICON_SIZE,
   POWERUP_HINT_PADDING,
   POWERUP_TYPES,
+  PREFERRED_POWERUP_TYPES,
   THEME,
   type PowerUpType,
 } from '../config';
 import { buildBrickGrid } from '../systems/brickGrid';
-import { assignBrickPowerUps } from '../systems/powerUps';
+import type { LevelLayout } from '../systems/levels';
+import {
+  assignBrickPowerUps,
+  capPowerUpType,
+  capTotalPowerUps,
+  eligiblePowerUpTypes,
+  ensurePreferredPowerUp,
+  maxPowerUpsForLevel,
+} from '../systems/powerUps';
 import { drawPowerUpIcon } from './powerUpIcon';
 import {
   drawBrickArmor,
@@ -57,28 +68,74 @@ export class BrickGrid {
   /** The static physics group, passed to the scene collider. */
   readonly group: Phaser.Physics.Arcade.StaticGroup;
 
-  constructor(scene: Phaser.Scene) {
+  constructor(scene: Phaser.Scene, layout: LevelLayout, level: number) {
     this.group = scene.physics.add.staticGroup();
 
     const descriptors = buildBrickGrid({
       cols: BRICK_COLS,
-      rows: BRICK_ROWS,
       brickWidth: BRICK_WIDTH,
       brickHeight: BRICK_HEIGHT,
       gap: BRICK_GAP,
       topOffset: BRICK_TOP_OFFSET,
       canvasWidth: CANVAS_WIDTH,
       colors: BRICK_ROW_COLORS,
-      hardRows: HARD_BRICK_ROWS,
+      cells: layout.cells,
     });
 
     // Decide, once, which bricks hide a power-up (and which type). Aligned to
     // the descriptor order so each entry maps to the brick built below.
-    const assignments = assignBrickPowerUps(
-      descriptors.length,
-      Math.random,
-      POWERUP_DROP_CHANCE,
+    // Extra-life is gated by level: excluded from early levels and capped at one
+    // per level (it stays chance-based, so it is not in every later level).
+    const eligibleTypes = eligiblePowerUpTypes(
       POWERUP_TYPES,
+      level,
+      EXTRA_LIFE_MIN_LEVEL,
+    );
+    let assignments = capPowerUpType(
+      assignBrickPowerUps(
+        descriptors.length,
+        Math.random,
+        POWERUP_DROP_CHANCE,
+        eligibleTypes,
+      ),
+      'extra-life',
+      EXTRA_LIFE_MAX_PER_LEVEL,
+    );
+
+    // Cap the total power-ups for this level, reserving room for any guaranteed
+    // ones so they always fit within the budget. Excess random drops are
+    // trimmed at random (not biased toward the top rows).
+    const guaranteed = layout.guaranteedPowerUps ?? [];
+    const budget = maxPowerUpsForLevel(
+      level,
+      MAX_POWERUPS_LEVEL_1,
+      MAX_POWERUPS_LEVEL_STEP,
+    );
+    assignments = capTotalPowerUps(
+      assignments,
+      Math.max(0, budget - guaranteed.length),
+      Math.random,
+    );
+
+    // Force the level's guaranteed power-ups onto present bricks (spread out
+    // across the grid), overriding their random assignment, so a designated
+    // level always offers them while the remaining bricks keep the
+    // deterministic drop logic above.
+    if (descriptors.length > 0) {
+      guaranteed.forEach((type, i) => {
+        const index = Math.floor(
+          (descriptors.length * (i + 1)) / (guaranteed.length + 1),
+        );
+        assignments[index] = type;
+      });
+    }
+
+    // Guarantee at least one offensive power-up (multiball/laser) whenever the
+    // level hides any power-ups, so power-ups always help progression.
+    assignments = ensurePreferredPowerUp(
+      assignments,
+      PREFERRED_POWERUP_TYPES,
+      Math.random,
     );
 
     descriptors.forEach((d, i) => {
@@ -183,19 +240,35 @@ export class BrickGrid {
     }
 
     const powerUp = (brick.getData('powerUp') as PowerUpType | null) ?? null;
-    const hintText = brick.getData('hintText') as
-      | Phaser.GameObjects.Graphics
-      | undefined;
-    const decor = brick.getData('decor') as
-      | Phaser.GameObjects.Graphics
-      | undefined;
-    const armor = brick.getData('armor') as
-      | Phaser.GameObjects.Graphics
-      | undefined;
-    hintText?.destroy();
-    decor?.destroy();
-    armor?.destroy();
+    this.destroyOverlays(brick);
     brick.destroy();
     return { destroyed: true, row, powerUp };
+  }
+
+  /**
+   * Tear down the whole grid: destroy every remaining brick's overlays and the
+   * static group. The decorative overlays are loose scene Graphics (not group
+   * members), so destroying the group alone would leak them onto the next level;
+   * this clears them first so a level rebuild leaves nothing behind — even when
+   * the level was left with bricks still in play (e.g. the developer skip).
+   */
+  destroy(): void {
+    this.group.getChildren().forEach((child) => {
+      this.destroyOverlays(child as Brick);
+    });
+    this.group.destroy(true);
+  }
+
+  /** Destroy a brick's decorative overlays (stripe, armor, power-up hint). */
+  private destroyOverlays(brick: Brick): void {
+    (
+      brick.getData('hintText') as Phaser.GameObjects.Graphics | undefined
+    )?.destroy();
+    (
+      brick.getData('decor') as Phaser.GameObjects.Graphics | undefined
+    )?.destroy();
+    (
+      brick.getData('armor') as Phaser.GameObjects.Graphics | undefined
+    )?.destroy();
   }
 }
