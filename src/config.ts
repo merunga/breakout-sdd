@@ -51,6 +51,29 @@ export const MAX_BOUNCE_ANGLE_DEG = 60;
 export const BALL_LAUNCH_ANGLE_DEG = 20;
 
 /**
+ * Maximum ball speed (pixels per second). The ball speeds up as rows are
+ * cleared, capped at this value. See docs/game-design.md.
+ */
+export const BALL_SPEED_MAX = 450;
+
+/** Fractional ball speed increase applied each time a full brick row clears. */
+export const BALL_SPEED_ROW_INCREMENT = 0.05;
+
+/** Brick grid dimensions (columns x rows). See docs/game-design.md. */
+export const BRICK_COLS = 8;
+export const BRICK_ROWS = 5;
+
+/** Brick cell dimensions (pixels). */
+export const BRICK_WIDTH = 72;
+export const BRICK_HEIGHT = 24;
+
+/** Gap between adjacent bricks (pixels). */
+export const BRICK_GAP = 8;
+
+/** Distance from the top of the canvas to the first brick row (pixels). */
+export const BRICK_TOP_OFFSET = 60;
+
+/**
  * Brick row colors, top to bottom. Point values per row are defined in
  * docs/game-design.md and added by the score-and-lives change.
  */
