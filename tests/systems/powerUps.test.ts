@@ -61,7 +61,12 @@ describe('selectPowerUpType', () => {
 
 describe('assignBrickPowerUps', () => {
   it('returns exactly one assignment per brick', () => {
-    const result = assignBrickPowerUps(5, seqRng([0.9, 0.9, 0.9, 0.9, 0.9]), 0.25, TYPES);
+    const result = assignBrickPowerUps(
+      5,
+      seqRng([0.9, 0.9, 0.9, 0.9, 0.9]),
+      0.25,
+      TYPES,
+    );
     expect(result).toHaveLength(5);
   });
 
@@ -79,7 +84,12 @@ describe('assignBrickPowerUps', () => {
   });
 
   it('assigns nothing to every brick when no gate value clears the chance', () => {
-    const result = assignBrickPowerUps(4, seqRng([0.5, 0.6, 0.7, 0.8]), 0.25, TYPES);
+    const result = assignBrickPowerUps(
+      4,
+      seqRng([0.5, 0.6, 0.7, 0.8]),
+      0.25,
+      TYPES,
+    );
     expect(result).toEqual([null, null, null, null]);
   });
 

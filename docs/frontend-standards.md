@@ -54,6 +54,18 @@ Scenes emit named events on their event emitter (`this.events`) so other systems
 - Conventional commits, small and focused
 - One change archived before starting the next
 
+## Visual theme
+
+The game's look is centralized and asset-free. Keep visuals consistent with these decisions:
+
+- **One palette.** All presentation colors derive from the `THEME` object in `config.ts` (background, surface, accent, danger, success, text/textMuted, the five per-row brick colors, paddle, ball). `BACKGROUND_COLOR`, `BRICK_ROW_COLORS`, `PADDLE_COLOR`, and `BALL_COLOR` are derived from `THEME` — never reintroduce standalone color literals in scenes/objects.
+- **HUD typography & effect tunables live in `config.ts`** too (HUD font/size/spacing, `LIFE_GLYPH`, end-screen sizes/panel, backdrop gradient/grid, particle/squash/flash/shake durations and magnitudes). No magic numbers in scenes for presentation.
+- **Decorative vs. physics.** Decorative geometry (brick bevels, paddle/power-up highlight borders, ball glow, backdrop) must never change an Arcade body. Bodies stay at their `config.ts` sizes (`BRICK_WIDTH×BRICK_HEIGHT`, `PADDLE_WIDTH`/`WIDE_PADDLE_WIDTH×PADDLE_HEIGHT`, `BALL_RADIUS`). A regression test (`tests/config.test.ts`) locks these constants.
+- **Asset-free feedback.** "Juice" (brick-destroy particle bursts, paddle squash, ball-lost camera flash/shake, power-up HUD cue) is built with `Graphics`, runtime-generated particle textures, tweens, and camera effects — no image/font assets. Every effect is time-boxed and self-cleaning (auto-destroyed emitters/tweens).
+- **Effects react to existing events/colliders** (`onBrickHit`/`brick-destroyed`, `onBallPaddle`, `ball-lost`, `powerup-collected`) — no new gameplay branches and **no new events** were added, so the Scene events table above is unchanged.
+- **Determinism guard.** Power-up drops are decided once at grid construction via `Math.random()` (`assignBrickPowerUps`). Visual randomness (e.g. particle spread) is Phaser-internal and runs only after construction, so it cannot shift drop outcomes; presentation code calls no `Math.random()` of its own. See `tests/systems/dropDeterminism.test.ts`.
+- **Layering still applies.** Pure, Phaser-free helpers (`systems/color.ts`, `systems/lives.ts`) are unit-tested; Phaser-coupled effects stay in scenes/objects.
+
 ## Assets
 
 - Prefer generated textures (`Graphics`) over image files while prototyping — keeps the repo asset-free and diffs reviewable
