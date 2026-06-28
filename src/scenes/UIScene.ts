@@ -1,5 +1,11 @@
 import Phaser from 'phaser';
-import { CANVAS_HEIGHT, CANVAS_WIDTH, STARTING_LIVES } from '../config';
+import {
+  CANVAS_HEIGHT,
+  CANVAS_WIDTH,
+  STARTING_LIVES,
+  WIDE_PADDLE_DURATION_MS,
+  type PowerUpType,
+} from '../config';
 
 const HUD_MARGIN = 16;
 
@@ -20,8 +26,11 @@ const HUD_STYLE: Phaser.Types.GameObjects.Text.TextStyle = {
 export class UIScene extends Phaser.Scene {
   private scoreText!: Phaser.GameObjects.Text;
   private livesText!: Phaser.GameObjects.Text;
+  private powerUpText!: Phaser.GameObjects.Text;
   private endScreen: Phaser.GameObjects.Container | undefined;
   private score = 0;
+  /** Scene-clock timestamp (ms) when the wide-paddle effect ends, if active. */
+  private widePaddleEndsAt: number | undefined;
 
   constructor() {
     super('UIScene');
@@ -29,6 +38,7 @@ export class UIScene extends Phaser.Scene {
 
   create(): void {
     this.score = 0;
+    this.widePaddleEndsAt = undefined;
 
     this.scoreText = this.add
       .text(HUD_MARGIN, HUD_MARGIN, this.scoreLabel(0), HUD_STYLE)
@@ -41,19 +51,34 @@ export class UIScene extends Phaser.Scene {
         HUD_STYLE,
       )
       .setOrigin(1, 0);
+    this.powerUpText = this.add
+      .text(HUD_MARGIN, HUD_MARGIN + 28, '', HUD_STYLE)
+      .setOrigin(0, 0);
 
     const game = this.scene.get('GameScene');
     game.events.on('score-changed', this.onScoreChanged, this);
     game.events.on('lives-changed', this.onLivesChanged, this);
     game.events.on('game-over', this.onGameOver, this);
     game.events.on('level-cleared', this.onLevelCleared, this);
+    game.events.on('powerup-collected', this.onPowerUpCollected, this);
+    game.events.on('powerup-expired', this.onPowerUpExpired, this);
 
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       game.events.off('score-changed', this.onScoreChanged, this);
       game.events.off('lives-changed', this.onLivesChanged, this);
       game.events.off('game-over', this.onGameOver, this);
       game.events.off('level-cleared', this.onLevelCleared, this);
+      game.events.off('powerup-collected', this.onPowerUpCollected, this);
+      game.events.off('powerup-expired', this.onPowerUpExpired, this);
     });
+  }
+
+  override update(): void {
+    if (this.widePaddleEndsAt === undefined) {
+      return;
+    }
+    const remainingMs = Math.max(0, this.widePaddleEndsAt - this.time.now);
+    this.powerUpText.setText(`Wide: ${Math.ceil(remainingMs / 1000)}s`);
   }
 
   private scoreLabel(score: number): string {
@@ -74,6 +99,30 @@ export class UIScene extends Phaser.Scene {
   private readonly onLivesChanged = (payload: { lives: number }): void => {
     this.livesText.setText(this.livesLabel(payload.lives));
   };
+
+  private readonly onPowerUpCollected = (payload: {
+    type: PowerUpType;
+  }): void => {
+    // Wide paddle is time-boxed: (re)start the HUD countdown. Multiball is
+    // instantaneous, so it shows no indicator.
+    if (payload.type === 'wide-paddle') {
+      this.widePaddleEndsAt = this.time.now + WIDE_PADDLE_DURATION_MS;
+    }
+  };
+
+  private readonly onPowerUpExpired = (payload: {
+    type: PowerUpType;
+  }): void => {
+    if (payload.type === 'wide-paddle') {
+      this.clearWidePaddleIndicator();
+    }
+  };
+
+  /** Hide the active wide-paddle countdown. */
+  private clearWidePaddleIndicator(): void {
+    this.widePaddleEndsAt = undefined;
+    this.powerUpText.setText('');
+  }
 
   private readonly onGameOver = (payload: { score: number }): void => {
     this.showEndScreen('Game Over', payload.score);
@@ -134,6 +183,8 @@ export class UIScene extends Phaser.Scene {
     this.score = 0;
     this.scoreText.setText(this.scoreLabel(0));
     this.livesText.setText(this.livesLabel(STARTING_LIVES));
+    // A restart mid-effect won't emit `powerup-expired`, so clear it here.
+    this.clearWidePaddleIndicator();
 
     this.scene.get('GameScene').scene.restart();
   };

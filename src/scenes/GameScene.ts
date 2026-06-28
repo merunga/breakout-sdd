@@ -4,11 +4,20 @@ import {
   CANVAS_HEIGHT,
   BALL_SPEED_MAX,
   BALL_SPEED_ROW_INCREMENT,
+  POWERUP_DROP_CHANCE,
+  POWERUP_HEIGHT,
+  POWERUP_TYPES,
+  WIDE_PADDLE_DURATION_MS,
+  MULTIBALL_EXTRA_COUNT,
+  MULTIBALL_ANGLES_DEG,
+  type PowerUpType,
 } from '../config';
 import { Paddle } from '../objects/Paddle';
 import { Ball } from '../objects/Ball';
 import { BrickGrid, type Brick } from '../objects/BrickGrid';
+import { PowerUp } from '../objects/PowerUp';
 import { nextBallSpeed } from '../systems/brickGrid';
+import { decidePowerUpDrop } from '../systems/powerUps';
 import {
   initialGameState,
   reduceGameState,
@@ -19,20 +28,23 @@ import {
 /**
  * Gameplay scene: physics, collisions, and game objects.
  *
- * Owns the paddle, the ball, and the brick grid, wires keyboard/pointer input,
- * and is the single source of truth for game state (score, lives, status). It
- * feeds its own gameplay events (`brick-destroyed`, `ball-lost`,
- * `level-cleared`) through the pure {@link reduceGameState} reducer and emits
- * derived state events (`score-changed`, `lives-changed`, `game-over`) for the
- * UI scene, which it launches as an overlay HUD.
+ * Owns the paddle, a collection of balls, the brick grid, and falling
+ * power-ups, wires keyboard/pointer input, and is the single source of truth
+ * for game state (score, lives, status). It feeds its own gameplay events
+ * through the pure {@link reduceGameState} reducer and emits derived state
+ * events (`score-changed`, `lives-changed`, `game-over`) plus power-up events
+ * (`powerup-dropped`, `powerup-collected`, `powerup-expired`) for the UI scene,
+ * which it launches as an overlay HUD.
  */
 export class GameScene extends Phaser.Scene {
   private paddle!: Paddle;
-  private ball!: Ball;
+  private balls!: Phaser.Physics.Arcade.Group;
+  private powerUps!: Phaser.Physics.Arcade.Group;
   private bricks!: BrickGrid;
   private cursors!: Phaser.Types.Input.Keyboard.CursorKeys;
   private launchKey!: Phaser.Input.Keyboard.Key;
   private state!: GameState;
+  private widePaddleTimer: Phaser.Time.TimerEvent | undefined;
 
   constructor() {
     super('GameScene');
@@ -40,6 +52,7 @@ export class GameScene extends Phaser.Scene {
 
   create(): void {
     this.state = initialGameState();
+    this.widePaddleTimer = undefined;
 
     // Run the UI scene in parallel (overlay), not as a replacement. On a
     // restart the UI scene is still alive, so do not relaunch it.
@@ -48,7 +61,8 @@ export class GameScene extends Phaser.Scene {
     }
 
     // Drive score/lives off the scene's own gameplay events; clean the
-    // listeners up on shutdown so a restart does not stack duplicates.
+    // listeners (and the power-up timer) up on shutdown so a restart does not
+    // stack duplicates or fire a stale timer against fresh objects.
     this.events.on('brick-destroyed', this.onBrickDestroyed, this);
     this.events.on('ball-lost', this.onBallLost, this);
     this.events.on('level-cleared', this.onLevelCleared, this);
@@ -56,6 +70,8 @@ export class GameScene extends Phaser.Scene {
       this.events.off('brick-destroyed', this.onBrickDestroyed, this);
       this.events.off('ball-lost', this.onBallLost, this);
       this.events.off('level-cleared', this.onLevelCleared, this);
+      this.widePaddleTimer?.remove(false);
+      this.widePaddleTimer = undefined;
     });
 
     // World bounds with the bottom open so the ball can exit and be lost.
@@ -63,12 +79,22 @@ export class GameScene extends Phaser.Scene {
     this.physics.world.setBoundsCollision(true, true, true, false);
 
     this.paddle = new Paddle(this);
-    this.ball = new Ball(this, this.paddle.x, this.paddle.y);
-    this.ball.resetOn(this.paddle);
+    this.balls = this.physics.add.group();
+    this.powerUps = this.physics.add.group();
     this.bricks = new BrickGrid(this);
 
-    this.physics.add.collider(this.ball, this.paddle, this.onBallPaddle);
-    this.physics.add.collider(this.ball, this.bricks.group, this.onBallBrick);
+    // Start a single ball at rest on the paddle. Re-apply the body config after
+    // the group add, which resets bounce/world-bounds/gravity to defaults.
+    const ball = new Ball(this, this.paddle.x, this.paddle.y);
+    this.balls.add(ball);
+    ball.configureBody();
+    ball.resetOn(this.paddle);
+
+    // Group colliders cover every ball, including ones added later by
+    // multiball. Each falling power-up overlaps the paddle to be caught.
+    this.physics.add.collider(this.balls, this.paddle, this.onBallPaddle);
+    this.physics.add.collider(this.balls, this.bricks.group, this.onBallBrick);
+    this.physics.add.overlap(this.powerUps, this.paddle, this.onPowerUpCaught);
 
     const keyboard = this.input.keyboard;
     if (keyboard) {
@@ -81,17 +107,34 @@ export class GameScene extends Phaser.Scene {
     });
     this.input.on('pointerdown', () => {
       if (this.state.status === 'playing') {
-        this.ball.launch();
+        this.launchRestingBalls();
       }
     });
 
-    // Broadcast the starting HUD values.
+    // Broadcast the starting HUD values. On a restart the UI scene is already
+    // listening and resets; on first boot it self-initializes from config.
     this.events.emit('score-changed', { score: this.state.score });
     this.events.emit('lives-changed', { lives: this.state.lives });
   }
 
-  // Arrow properties: stable bound references for the collider callbacks (and
-  // to satisfy @typescript-eslint/unbound-method).
+  /** All balls currently in the group, as a stable snapshot array. */
+  private liveBalls(): Ball[] {
+    return this.balls.getChildren() as Ball[];
+  }
+
+  /** Launch any balls still resting on the paddle (normally just the first). */
+  private launchRestingBalls(): void {
+    for (const ball of this.liveBalls()) {
+      ball.launch();
+    }
+  }
+
+  // Arrow properties: stable bound references so the same handler can be
+  // removed on shutdown (and to satisfy @typescript-eslint/unbound-method).
+
+  // Phaser normalizes group-vs-sprite colliders so the sprite is passed first
+  // and the group member second; identify objects by type rather than position.
+
   private readonly onBallPaddle: Phaser.Types.Physics.Arcade.ArcadePhysicsCallback =
     (objA, objB) => {
       const ball = (objA instanceof Ball ? objA : objB) as Ball;
@@ -106,6 +149,12 @@ export class GameScene extends Phaser.Scene {
     (objA, objB) => {
       const brick = (objA instanceof Ball ? objB : objA) as Brick;
       this.onBrickHit(brick);
+    };
+
+  private readonly onPowerUpCaught: Phaser.Types.Physics.Arcade.ArcadePhysicsCallback =
+    (objA, objB) => {
+      const powerUp = (objA instanceof PowerUp ? objA : objB) as PowerUp;
+      this.catchPowerUp(powerUp);
     };
 
   /** Update game state from a gameplay event and emit derived HUD events. */
@@ -136,24 +185,26 @@ export class GameScene extends Phaser.Scene {
     this.applyEvent({ type: 'level-cleared' });
   };
 
-  /** Handle one ball↔brick contact: destroy the brick, ramp speed, win. */
+  /** Handle one ball↔brick contact: destroy the brick, drop, ramp, win. */
   private onBrickHit(brick: Brick): void {
     // Guard against a single overlap destroying an already-removed brick.
     if (!brick.active) {
       return;
     }
+    // Capture the position before destruction so a dropped power-up spawns
+    // where the brick was.
+    const { x, y } = brick;
     const row = this.bricks.destroy(brick);
     this.events.emit('brick-destroyed', { row });
+    this.maybeDropPowerUp(x, y);
 
-    // Clearing a full row speeds the ball up (capped).
+    // Clearing a full row speeds every ball up (capped).
     if (this.bricks.remainingInRow(row) === 0) {
-      this.ball.setSpeed(
-        nextBallSpeed(
-          this.ball.speed,
-          BALL_SPEED_ROW_INCREMENT,
-          BALL_SPEED_MAX,
-        ),
-      );
+      for (const ball of this.liveBalls()) {
+        ball.setSpeed(
+          nextBallSpeed(ball.speed, BALL_SPEED_ROW_INCREMENT, BALL_SPEED_MAX),
+        );
+      }
     }
 
     if (this.bricks.remaining() === 0) {
@@ -161,12 +212,86 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
-  /** Win state: stop the ball and emit `level-cleared`. */
+  /** Maybe spawn a falling power-up at the given position (pure RNG-driven). */
+  private maybeDropPowerUp(x: number, y: number): void {
+    const type = decidePowerUpDrop(
+      Math.random,
+      POWERUP_DROP_CHANCE,
+      POWERUP_TYPES,
+    );
+    if (!type) {
+      return;
+    }
+    const descriptor = POWERUP_TYPES.find((d) => d.type === type);
+    if (!descriptor) {
+      return;
+    }
+    const powerUp = new PowerUp(this, x, y, descriptor);
+    this.powerUps.add(powerUp);
+    powerUp.startFalling();
+    this.events.emit('powerup-dropped', { type });
+  }
+
+  /** Catch a power-up: remove it, announce it, and apply its effect. */
+  private catchPowerUp(powerUp: PowerUp): void {
+    const type = powerUp.powerUpType;
+    powerUp.destroy();
+    this.events.emit('powerup-collected', { type });
+    this.applyPowerUp(type);
+  }
+
+  private applyPowerUp(type: PowerUpType): void {
+    if (type === 'wide-paddle') {
+      this.applyWidePaddle();
+    } else {
+      this.applyMultiball();
+    }
+  }
+
+  /** Widen the paddle for a fixed duration; re-catching refreshes the timer. */
+  private applyWidePaddle(): void {
+    this.paddle.setWide(true);
+    // Refresh (do not stack): drop any pending revert and start a fresh one.
+    this.widePaddleTimer?.remove(false);
+    this.widePaddleTimer = this.time.delayedCall(
+      WIDE_PADDLE_DURATION_MS,
+      () => {
+        this.paddle.setWide(false);
+        this.widePaddleTimer = undefined;
+        this.events.emit('powerup-expired', { type: 'wide-paddle' });
+      },
+    );
+  }
+
+  /** Spawn extra balls diverging from an active ball's position. */
+  private applyMultiball(): void {
+    const balls = this.liveBalls();
+    const source = balls.find((b) => !b.isResting) ?? balls[0];
+    if (!source) {
+      return;
+    }
+    for (let i = 0; i < MULTIBALL_EXTRA_COUNT; i++) {
+      const angle = MULTIBALL_ANGLES_DEG[i % MULTIBALL_ANGLES_DEG.length];
+      const extra = new Ball(this, source.x, source.y);
+      // Add first, then (re)configure the body and launch, because Group.add()
+      // resets the body's velocity and bounce/world-bounds settings.
+      this.balls.add(extra);
+      extra.configureBody();
+      extra.launchAt(source.speed, angle);
+    }
+  }
+
+  /**
+   * Win state: stop every ball and emit `level-cleared`. The UI scene renders
+   * the Victory screen in response.
+   */
   private win(): void {
     if (this.state.status !== 'playing') {
       return;
     }
-    this.ball.body.setVelocity(0, 0);
+    for (const ball of this.liveBalls()) {
+      ball.body.setVelocity(0, 0);
+    }
     this.events.emit('level-cleared');
   }
 
@@ -185,32 +310,48 @@ export class GameScene extends Phaser.Scene {
     this.paddle.moveWithKeyboard(direction, delta);
 
     if (this.launchKey && Phaser.Input.Keyboard.JustDown(this.launchKey)) {
-      this.ball.launch();
+      this.launchRestingBalls();
     }
 
-    // Keep a resting ball glued to the paddle.
-    this.ball.followPaddle(this.paddle);
+    // Keep any resting ball glued to the paddle.
+    for (const ball of this.liveBalls()) {
+      ball.followPaddle(this.paddle);
+    }
 
-    this.handleFallenBall();
+    this.handleFallenBalls();
+    this.handleFallenPowerUps();
   }
 
   /**
-   * Lose the ball once it exits the bottom edge: emit `ball-lost` (which the
-   * reducer turns into a life loss) and reset it on the paddle while lives
-   * remain, or stop it once the game is over.
+   * Remove balls that exit the bottom edge. While other balls remain, a fallen
+   * ball is removed silently. Losing the last ball emits `ball-lost` (which the
+   * reducer turns into a life loss) and resets it on the paddle while lives
+   * remain, or stops it once the game is over.
    */
-  private handleFallenBall(): void {
-    if (
-      this.ball.isResting ||
-      this.ball.y - this.ball.radius <= CANVAS_HEIGHT
-    ) {
-      return;
+  private handleFallenBalls(): void {
+    for (const ball of [...this.liveBalls()]) {
+      if (ball.isResting || ball.y - ball.radius <= CANVAS_HEIGHT) {
+        continue;
+      }
+      if (this.balls.countActive(true) > 1) {
+        ball.destroy();
+        continue;
+      }
+      this.events.emit('ball-lost');
+      if (this.state.status === 'playing') {
+        ball.resetOn(this.paddle);
+      } else {
+        ball.body.setVelocity(0, 0);
+      }
     }
-    this.events.emit('ball-lost');
-    if (this.state.status === 'playing') {
-      this.ball.resetOn(this.paddle);
-    } else {
-      this.ball.body.setVelocity(0, 0);
+  }
+
+  /** Remove uncaught power-ups once they fall past the bottom edge. */
+  private handleFallenPowerUps(): void {
+    for (const powerUp of [...(this.powerUps.getChildren() as PowerUp[])]) {
+      if (powerUp.y - POWERUP_HEIGHT / 2 > CANVAS_HEIGHT) {
+        powerUp.destroy();
+      }
     }
   }
 }
