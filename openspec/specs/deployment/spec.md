@@ -2,22 +2,22 @@
 
 ## Purpose
 
-Define how the Vite app is built and published to GitHub Pages, including triggers and the production base path required for assets to resolve under the project sub-path.
+Define how the Vite app is built and published to Surge — both the production site and a per-PR preview for every pull request — including triggers, the root-served base path, and the requirement that each PR link its own preview URL.
 
 ## Requirements
 
-### Requirement: GitHub Pages deployment workflow
+### Requirement: Surge production deployment workflow
 
-The project SHALL provide a GitHub Actions workflow that builds the Vite app and publishes the `dist/` output to GitHub Pages using the official Pages actions, with the least-privilege permissions required (`pages: write`, `id-token: write`) and a concurrency group so overlapping deploys do not race.
+The project SHALL provide a GitHub Actions workflow that builds the Vite app and publishes the `dist/` output to the production Surge site (`spec-breaker-backup.surge.sh`) using the Surge CLI authenticated via the `SURGE_LOGIN` and `SURGE_TOKEN` repository secrets.
 
-#### Scenario: Build is published to Pages
+#### Scenario: Build is published to Surge
 
 - **WHEN** the deploy workflow runs
-- **THEN** it builds the app and publishes the `dist/` artifact to GitHub Pages, making the game reachable at the project-pages URL
+- **THEN** it builds the app and publishes the `dist/` output to `spec-breaker-backup.surge.sh`, making the game reachable at the production Surge URL
 
 ### Requirement: Deployment triggers
 
-The deployment workflow SHALL run automatically on pushes to `main` AND be invocable manually via `workflow_dispatch`.
+The production deployment workflow SHALL run automatically on pushes to `main` AND be invocable manually via `workflow_dispatch`.
 
 #### Scenario: Automatic deploy on push to main
 
@@ -29,16 +29,26 @@ The deployment workflow SHALL run automatically on pushes to `main` AND be invoc
 - **WHEN** a maintainer triggers the workflow via `workflow_dispatch`
 - **THEN** the deploy workflow runs on demand
 
-### Requirement: Production base path
+### Requirement: Per-PR preview deployment
 
-The Vite build SHALL set a production-only `base` path matching the GitHub Pages project sub-path so built asset URLs resolve correctly, without affecting the local `dev` server which is served from the root.
+Every pull request SHALL be deployed to its own Surge preview site and link it in the PR description. The preview subdomain SHALL follow the convention `spec-breaker-<NNN>-<slug>.surge.sh` (where `<NNN>` is the zero-padded change number and `<slug>` is a short change name), and the PR body SHALL contain a "Live demo" section linking that URL.
 
-#### Scenario: Built assets resolve under the project sub-path
+#### Scenario: PR links its own preview
+
+- **WHEN** a pull request is opened or updated
+- **THEN** the branch is built and published to `spec-breaker-<NNN>-<slug>.surge.sh`
+- **AND** the PR description contains a "Live demo" section linking that preview URL
+
+### Requirement: Root-served base path
+
+The Vite build SHALL use a root (`/`) `base` path because Surge serves each site at its subdomain root, so built asset URLs resolve from the domain root for both the production site and every preview.
+
+#### Scenario: Built assets resolve from the domain root
 
 - **WHEN** the production build runs for deployment
-- **THEN** asset URLs are prefixed with the project `base` path so they load from `https://<owner>.github.io/<repo>/`
+- **THEN** asset URLs are root-relative (e.g. `/assets/...`) so they load from `https://<subdomain>.surge.sh/`
 
 #### Scenario: Dev server is unaffected
 
 - **WHEN** a developer runs `npm run dev`
-- **THEN** the app is served from the root path with no base prefix
+- **THEN** the app is served from the root path, matching the deployed base
