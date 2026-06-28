@@ -9,17 +9,22 @@ import { Paddle } from '../objects/Paddle';
 import { Ball } from '../objects/Ball';
 import { BrickGrid, type Brick } from '../objects/BrickGrid';
 import { nextBallSpeed } from '../systems/brickGrid';
+import {
+  initialGameState,
+  reduceGameState,
+  type GameEvent,
+  type GameState,
+} from '../systems/scoring';
 
 /**
  * Gameplay scene: physics, collisions, and game objects.
  *
  * Owns the paddle, the ball, and the brick grid, wires keyboard/pointer input,
- * and bounces the ball off the paddle, the bricks, and the world bounds. The
- * bottom edge is open: a ball that exits it is lost (`ball-lost`) and reset on
- * the paddle. Destroying a brick emits `brick-destroyed { row }`; clearing a
- * full row speeds the ball up (capped); clearing every brick emits
- * `level-cleared`. Scoring is added by a later change. Launches the UI scene as
- * an overlay HUD.
+ * and is the single source of truth for game state (score, lives, status). It
+ * feeds its own gameplay events (`brick-destroyed`, `ball-lost`,
+ * `level-cleared`) through the pure {@link reduceGameState} reducer and emits
+ * derived state events (`score-changed`, `lives-changed`, `game-over`) for the
+ * UI scene, which it launches as an overlay HUD.
  */
 export class GameScene extends Phaser.Scene {
   private paddle!: Paddle;
@@ -27,14 +32,31 @@ export class GameScene extends Phaser.Scene {
   private bricks!: BrickGrid;
   private cursors!: Phaser.Types.Input.Keyboard.CursorKeys;
   private launchKey!: Phaser.Input.Keyboard.Key;
+  private state!: GameState;
 
   constructor() {
     super('GameScene');
   }
 
   create(): void {
-    // Run the UI scene in parallel (overlay), not as a replacement.
-    this.scene.launch('UIScene');
+    this.state = initialGameState();
+
+    // Run the UI scene in parallel (overlay), not as a replacement. On a
+    // restart the UI scene is still alive, so do not relaunch it.
+    if (!this.scene.isActive('UIScene')) {
+      this.scene.launch('UIScene');
+    }
+
+    // Drive score/lives off the scene's own gameplay events; clean the
+    // listeners up on shutdown so a restart does not stack duplicates.
+    this.events.on('brick-destroyed', this.onBrickDestroyed, this);
+    this.events.on('ball-lost', this.onBallLost, this);
+    this.events.on('level-cleared', this.onLevelCleared, this);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.events.off('brick-destroyed', this.onBrickDestroyed, this);
+      this.events.off('ball-lost', this.onBallLost, this);
+      this.events.off('level-cleared', this.onLevelCleared, this);
+    });
 
     // World bounds with the bottom open so the ball can exit and be lost.
     this.physics.world.setBounds(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
@@ -58,8 +80,14 @@ export class GameScene extends Phaser.Scene {
       this.paddle.moveToPointer(pointer.worldX);
     });
     this.input.on('pointerdown', () => {
-      this.ball.launch();
+      if (this.state.status === 'playing') {
+        this.ball.launch();
+      }
     });
+
+    // Broadcast the starting HUD values.
+    this.events.emit('score-changed', { score: this.state.score });
+    this.events.emit('lives-changed', { lives: this.state.lives });
   }
 
   // Arrow properties: stable bound references for the collider callbacks (and
@@ -79,6 +107,34 @@ export class GameScene extends Phaser.Scene {
       const brick = (objA instanceof Ball ? objB : objA) as Brick;
       this.onBrickHit(brick);
     };
+
+  /** Update game state from a gameplay event and emit derived HUD events. */
+  private applyEvent(event: GameEvent): void {
+    const previous = this.state;
+    this.state = reduceGameState(previous, event);
+
+    if (this.state.score !== previous.score) {
+      this.events.emit('score-changed', { score: this.state.score });
+    }
+    if (this.state.lives !== previous.lives) {
+      this.events.emit('lives-changed', { lives: this.state.lives });
+    }
+    if (this.state.status === 'over' && previous.status !== 'over') {
+      this.events.emit('game-over', { score: this.state.score });
+    }
+  }
+
+  private readonly onBrickDestroyed = (payload: { row: number }): void => {
+    this.applyEvent({ type: 'brick-destroyed', row: payload.row });
+  };
+
+  private readonly onBallLost = (): void => {
+    this.applyEvent({ type: 'ball-lost' });
+  };
+
+  private readonly onLevelCleared = (): void => {
+    this.applyEvent({ type: 'level-cleared' });
+  };
 
   /** Handle one ball↔brick contact: destroy the brick, ramp speed, win. */
   private onBrickHit(brick: Brick): void {
@@ -107,11 +163,19 @@ export class GameScene extends Phaser.Scene {
 
   /** Win state: stop the ball and emit `level-cleared`. */
   private win(): void {
+    if (this.state.status !== 'playing') {
+      return;
+    }
     this.ball.body.setVelocity(0, 0);
     this.events.emit('level-cleared');
   }
 
   override update(_time: number, delta: number): void {
+    // No gameplay once the game has ended (Game Over / Victory).
+    if (this.state.status !== 'playing') {
+      return;
+    }
+
     let direction: -1 | 0 | 1 = 0;
     if (this.cursors?.left.isDown) {
       direction = -1;
@@ -127,13 +191,26 @@ export class GameScene extends Phaser.Scene {
     // Keep a resting ball glued to the paddle.
     this.ball.followPaddle(this.paddle);
 
-    // Detect a ball that has fully exited the bottom edge: lose it and reset.
+    this.handleFallenBall();
+  }
+
+  /**
+   * Lose the ball once it exits the bottom edge: emit `ball-lost` (which the
+   * reducer turns into a life loss) and reset it on the paddle while lives
+   * remain, or stop it once the game is over.
+   */
+  private handleFallenBall(): void {
     if (
-      !this.ball.isResting &&
-      this.ball.y - this.ball.radius > CANVAS_HEIGHT
+      this.ball.isResting ||
+      this.ball.y - this.ball.radius <= CANVAS_HEIGHT
     ) {
-      this.events.emit('ball-lost');
+      return;
+    }
+    this.events.emit('ball-lost');
+    if (this.state.status === 'playing') {
       this.ball.resetOn(this.paddle);
+    } else {
+      this.ball.body.setVelocity(0, 0);
     }
   }
 }
