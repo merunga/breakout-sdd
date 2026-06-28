@@ -2,8 +2,10 @@
 import { defineConfig } from 'vite';
 
 export default defineConfig({
-  // Surge serves the site at its subdomain root, so the default base ('/') is
-  // correct for both `npm run dev` and the production build.
+  // The app deploys to Surge (production + per-PR previews), which serves each
+  // site at its subdomain root, so the build is always root-served. See
+  // docs/development_guide.md ("Deployment (Surge)").
+  base: '/',
   // Phaser is large; keep dependency pre-bundling explicit for faster dev startup.
   optimizeDeps: {
     include: ['phaser'],
