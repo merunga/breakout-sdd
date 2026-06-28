@@ -78,14 +78,51 @@ Archive a completed change in the experimental workflow.
    mv openspec/changes/<name> openspec/changes/archive/YYYY-MM-DD-<name>
    ```
 
-6. **Display summary**
+6. **Mark implemented issue(s)**
+
+   This runs only after a successful move, and is **best-effort**: never block or
+   revert the archive if issue-marking fails.
+
+   Use the **AskUserQuestion tool** to ask which GitHub issue number(s) this change
+   implemented. Always offer a clear **"None / skip"** option — many changes have
+   no single owning issue. Accept one or more numbers (comma/space separated).
+
+   **If the user skips or provides none:** record "issues: none" and continue to
+   the summary.
+
+   **For each issue number** (mirroring the `enrich-us` label pattern):
+   - Ensure the `implemented` label exists. Prefer:
+     ```bash
+     gh label create implemented --color 1D76DB --description "Implemented and archived via OpenSpec change"
+     ```
+     If the running `gh` build lacks the `label` subcommand, fall back to the API:
+     ```bash
+     gh api repos/{owner}/{repo}/labels -f name=implemented -f color=1D76DB -f description="Implemented and archived via OpenSpec change"
+     ```
+   - Add the label:
+     ```bash
+     gh issue edit <number> --add-label implemented
+     ```
+   - Post a comment linking the archived change (state the change name and its
+     archive path `openspec/changes/archive/YYYY-MM-DD-<name>/`):
+     ```bash
+     gh issue comment <number> --body "Implemented via OpenSpec change \`<name>\`, archived to \`openspec/changes/archive/YYYY-MM-DD-<name>/\`."
+     ```
+
+   **Never close or reassign issues — only label and comment.**
+
+   If `gh` is unavailable / not authenticated / a call fails: warn, record the
+   failure, and continue to the summary.
+
+7. **Display summary**
 
    Show archive completion summary including:
    - Change name
    - Schema that was used
    - Archive location
    - Spec sync status (synced / sync skipped / no delta specs)
-   - Note about any warnings (incomplete artifacts/tasks)
+   - Issue marking status (issues marked implemented / no issues marked / skipped)
+   - Note about any warnings (incomplete artifacts/tasks, issue-marking failures)
 
 **Output On Success**
 
@@ -96,6 +133,7 @@ Archive a completed change in the experimental workflow.
 **Schema:** <schema-name>
 **Archived to:** openspec/changes/archive/YYYY-MM-DD-<name>/
 **Specs:** ✓ Synced to main specs
+**Issues:** ✓ Marked #<n> implemented
 
 All artifacts complete. All tasks complete.
 ```
@@ -109,6 +147,7 @@ All artifacts complete. All tasks complete.
 **Schema:** <schema-name>
 **Archived to:** openspec/changes/archive/YYYY-MM-DD-<name>/
 **Specs:** No delta specs
+**Issues:** No issues marked
 
 All artifacts complete. All tasks complete.
 ```
@@ -122,11 +161,13 @@ All artifacts complete. All tasks complete.
 **Schema:** <schema-name>
 **Archived to:** openspec/changes/archive/YYYY-MM-DD-<name>/
 **Specs:** Sync skipped (user chose to skip)
+**Issues:** Marking skipped
 
 **Warnings:**
 - Archived with 2 incomplete artifacts
 - Archived with 3 incomplete tasks
 - Delta spec sync was skipped (user chose to skip)
+- Issue marking failed for #<n> (gh unavailable / call failed)
 
 Review the archive if this was not intentional.
 ```
@@ -155,3 +196,5 @@ Target archive directory already exists.
 - Show clear summary of what happened
 - If sync is requested, use the Skill tool to invoke `openspec-sync-specs` (agent-driven)
 - If delta specs exist, always run the sync assessment and show the combined summary before prompting
+- Issue marking is best-effort and runs only after a successful move; failures are reported, not fatal
+- Never close or reassign issues during archive — only label (`implemented`) and comment
