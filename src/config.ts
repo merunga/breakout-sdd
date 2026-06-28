@@ -31,8 +31,11 @@ export const THEME = {
   text: 0xf0f0f5,
   /** Muted/secondary text. */
   textMuted: 0x9a9ab0,
-  /** Brick row colors, top to bottom (five visually distinct rows). */
-  brickRows: [0xff5470, 0xff9770, 0xffd670, 0x70d6ff, 0xa0ffa0],
+  /**
+   * Brick row colors, top to bottom — a bright saturated retro set (five
+   * visually distinct rows): red, orange, yellow, green, cyan.
+   */
+  brickRows: [0xff3b54, 0xff8a2b, 0xffd23b, 0x3bd96b, 0x3bc4ff],
   /** Paddle fill. */
   paddle: 0xf0f0f5,
   /** Ball fill. */
@@ -156,10 +159,17 @@ export const POWERUP_TYPES: readonly PowerUpDescriptor[] = [
 ] as const;
 
 /**
- * Font size (pixels) of the hidden-power-up hint glyph drawn on a brick that
- * conceals a power-up. The glyph and its color come from {@link POWERUP_TYPES}.
+ * Power-up indicator icons (asset-free, drawn with `Graphics`). The hidden
+ * indicator on a brick sits in the brick's top-left corner; the falling pickup
+ * shows the same per-type icon, centered. The icon color comes from
+ * {@link POWERUP_TYPES}; the glyph there stays as the internal type id.
  */
-export const POWERUP_HINT_FONT_SIZE = 14;
+/** Size (pixels) of the per-type icon drawn on a falling pickup. */
+export const POWERUP_ICON_SIZE = 12;
+/** Size (pixels) of the hidden-power-up indicator icon drawn on a brick. */
+export const POWERUP_HINT_ICON_SIZE = 10;
+/** Padding (pixels) of the brick hint icon from the brick's top-left corner. */
+export const POWERUP_HINT_PADDING = 4;
 
 /** Paddle width while the wide-paddle power-up is active (pixels). */
 export const WIDE_PADDLE_WIDTH = 168;
@@ -191,17 +201,30 @@ export const HUD_MARGIN = 16;
 /** Vertical gap between stacked HUD lines (pixels). */
 export const HUD_LINE_GAP = 28;
 
-/** Font size of the score / lives HUD text (pixels). */
-export const HUD_FONT_SIZE = 20;
+/** Font size of the top-left score readout under the NUP indicator (pixels). */
+export const HUD_FONT_SIZE = 18;
 
-/** Font size of the lives glyph row (pixels). */
-export const HUD_LIVES_FONT_SIZE = 22;
+/** Font size of the top-left `NUP` lives indicator (pixels). */
+export const HUD_NUP_FONT_SIZE = 26;
+
+/** Font size of the small center `SCORE` label (pixels). */
+export const HUD_SCORE_LABEL_FONT_SIZE = 14;
+
+/** Font size of the center score value (pixels). */
+export const HUD_SCORE_VALUE_FONT_SIZE = 30;
 
 /** Font size of the power-up indicator text (pixels). */
 export const HUD_POWERUP_FONT_SIZE = 16;
 
-/** Glyph used to render a single life in the HUD. */
-export const LIFE_GLYPH = '♥';
+/**
+ * Retro HUD typography accents (asset-free — no bitmap font): bold weight,
+ * letter spacing, and a crisp drop shadow evoke a chunky arcade look.
+ */
+export const HUD_FONT_STYLE = 'bold';
+export const HUD_LETTER_SPACING = 2;
+export const HUD_SHADOW_COLOR = '#000000';
+export const HUD_SHADOW_OFFSET = 2;
+export const HUD_SHADOW_BLUR = 0;
 
 /** End-screen (Game Over / Victory) title font size (pixels). */
 export const END_TITLE_FONT_SIZE = 48;
@@ -218,23 +241,30 @@ export const END_SCREEN_DIM_ALPHA = 0.6;
 /** End-screen fade-in tween duration (milliseconds). */
 export const END_SCREEN_FADE_MS = 280;
 
-/** Backdrop gradient tones (top -> bottom) and faint grid styling. */
-export const BACKGROUND_TOP_COLOR = 0x22222f;
-export const BACKGROUND_BOTTOM_COLOR = 0x101018;
-export const BACKGROUND_GRID_COLOR = 0x2e2e3d;
-export const BACKGROUND_GRID_SPACING = 40;
-export const BACKGROUND_GRID_ALPHA = 0.25;
+/**
+ * Deep-blue "vault" backdrop: a tiled grid of embossed bevel tiles drawn once
+ * at the lowest depth (light top/left edge, dark bottom/right edge over a deep
+ * blue base) — contrast-preserving behind the bright retro bricks and HUD.
+ */
+export const VAULT_BASE_COLOR = 0x0a1556;
+export const VAULT_TILE_SIZE = 40;
+/** Lighten/darken amounts (0..1) for the tile's lit and shaded bevel edges. */
+export const VAULT_BEVEL_LIGHT_AMOUNT = 0.14;
+export const VAULT_BEVEL_DARK_AMOUNT = 0.4;
+/** Bevel edge thickness (pixels) and its opacity (0..1). */
+export const VAULT_BEVEL_WIDTH = 2;
+export const VAULT_BEVEL_ALPHA = 0.55;
 
-/** Brick decorative border thickness and how much to lighten the fill (0..1). */
-export const BRICK_BORDER_WIDTH = 2;
-export const BRICK_HIGHLIGHT_AMOUNT = 0.35;
-
-/** Paddle decorative top-highlight thickness and lighten amount (0..1). */
-export const PADDLE_BORDER_WIDTH = 2;
-export const PADDLE_HIGHLIGHT_AMOUNT = 0.4;
-
-/** Power-up pickup decorative border lighten amount (0..1). */
-export const POWERUP_HIGHLIGHT_AMOUNT = 0.4;
+/**
+ * Horizontal stripe motif shared by bricks, paddle, and power-up pickups: the
+ * number of bands, how far the outer bands lighten/darken from the base
+ * (0..1), and the thin dark border around each striped element.
+ */
+export const STRIPE_BAND_COUNT = 3;
+export const STRIPE_HIGHLIGHT_AMOUNT = 0.35;
+export const STRIPE_BORDER_WIDTH = 2;
+/** How much to darken the base color for the stripe element's border (0..1). */
+export const STRIPE_BORDER_DARKEN_AMOUNT = 0.55;
 
 /** Brick-destroy particle burst: count, speed range, lifespan (ms). */
 export const BRICK_PARTICLE_COUNT = 12;
