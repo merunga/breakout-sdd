@@ -2,6 +2,7 @@
  * Shared constants for the game. Never inline these values in scenes or objects.
  * Game rules live in docs/game-design.md.
  */
+import { toCssColor } from './systems/color';
 
 /** Canvas dimensions (logical size before Scale.FIT scaling). */
 export const CANVAS_WIDTH = 800;
@@ -10,8 +11,36 @@ export const CANVAS_HEIGHT = 600;
 /** Id of the DOM element the Phaser canvas mounts into (see index.html). */
 export const GAME_PARENT_ID = 'game-container';
 
-/** Background color of the play field. */
-export const BACKGROUND_COLOR = '#1d1d28';
+/**
+ * The single visual theme palette (0xRRGGBB). All presentation colors derive
+ * from here so the look is cohesive and tunable in one place. Gameplay rules
+ * never read these — they are purely visual.
+ */
+export const THEME = {
+  /** Deepest play-field background tone. */
+  background: 0x1d1d28,
+  /** Slightly lighter surface for panels/cards and HUD backing. */
+  surface: 0x2a2a3a,
+  /** Primary accent (UI highlights, victory). */
+  accent: 0x70d6ff,
+  /** Loss/warning accent (game over). */
+  danger: 0xff5470,
+  /** Success accent. */
+  success: 0xa0ffa0,
+  /** Primary text. */
+  text: 0xf0f0f5,
+  /** Muted/secondary text. */
+  textMuted: 0x9a9ab0,
+  /** Brick row colors, top to bottom (five visually distinct rows). */
+  brickRows: [0xff5470, 0xff9770, 0xffd670, 0x70d6ff, 0xa0ffa0],
+  /** Paddle fill. */
+  paddle: 0xf0f0f5,
+  /** Ball fill. */
+  ball: 0xffffff,
+} as const;
+
+/** Background color of the play field (derived from {@link THEME}). */
+export const BACKGROUND_COLOR = toCssColor(THEME.background);
 
 /** Paddle dimensions (pixels). */
 export const PADDLE_WIDTH = 100;
@@ -26,8 +55,8 @@ export const PADDLE_Y = CANVAS_HEIGHT - PADDLE_Y_OFFSET;
 /** Keyboard paddle speed (pixels per second). See docs/game-design.md. */
 export const PADDLE_SPEED = 400;
 
-/** Paddle fill color. */
-export const PADDLE_COLOR = 0xf0f0f5;
+/** Paddle fill color (derived from {@link THEME}). */
+export const PADDLE_COLOR = THEME.paddle;
 
 /** Ball radius (pixels). */
 export const BALL_RADIUS = 8;
@@ -35,8 +64,8 @@ export const BALL_RADIUS = 8;
 /** Constant ball speed (pixels per second). See docs/game-design.md. */
 export const BALL_SPEED = 300;
 
-/** Ball fill color. */
-export const BALL_COLOR = 0xffffff;
+/** Ball fill color (derived from {@link THEME}). */
+export const BALL_COLOR = THEME.ball;
 
 /**
  * Maximum bounce angle off the paddle, in degrees from vertical. A center hit
@@ -74,16 +103,10 @@ export const BRICK_GAP = 8;
 export const BRICK_TOP_OFFSET = 60;
 
 /**
- * Brick row colors, top to bottom. Point values per row are in
- * BRICK_ROW_POINTS below; both follow docs/game-design.md.
+ * Brick row colors, top to bottom (derived from {@link THEME}). Point values
+ * per row are in BRICK_ROW_POINTS below; both follow docs/game-design.md.
  */
-export const BRICK_ROW_COLORS = [
-  0xff5470, // row 1
-  0xff9770, // row 2
-  0xffd670, // row 3
-  0x70d6ff, // row 4
-  0xa0ffa0, // row 5
-] as const;
+export const BRICK_ROW_COLORS = THEME.brickRows;
 
 /**
  * Point value awarded per destroyed brick, indexed by row (top to bottom).
@@ -152,3 +175,86 @@ export const MULTIBALL_EXTRA_COUNT = 2;
  * cycled when more balls than angles are spawned, so they diverge.
  */
 export const MULTIBALL_ANGLES_DEG = [-35, 35, -20, 20] as const;
+
+// ---------------------------------------------------------------------------
+// Presentation: HUD typography, backdrop, and feedback effects.
+// All values below are decorative only — none affect physics, collision,
+// scoring, lives, or power-up behavior.
+// ---------------------------------------------------------------------------
+
+/** Shared HUD font family. */
+export const HUD_FONT_FAMILY = 'monospace';
+
+/** HUD outer margin from the canvas edges (pixels). */
+export const HUD_MARGIN = 16;
+
+/** Vertical gap between stacked HUD lines (pixels). */
+export const HUD_LINE_GAP = 28;
+
+/** Font size of the score / lives HUD text (pixels). */
+export const HUD_FONT_SIZE = 20;
+
+/** Font size of the lives glyph row (pixels). */
+export const HUD_LIVES_FONT_SIZE = 22;
+
+/** Font size of the power-up indicator text (pixels). */
+export const HUD_POWERUP_FONT_SIZE = 16;
+
+/** Glyph used to render a single life in the HUD. */
+export const LIFE_GLYPH = '♥';
+
+/** End-screen (Game Over / Victory) title font size (pixels). */
+export const END_TITLE_FONT_SIZE = 48;
+
+/** End-screen secondary text font size (pixels). */
+export const END_TEXT_FONT_SIZE = 20;
+
+/** End-screen panel/card dimensions and styling. */
+export const END_PANEL_WIDTH = 460;
+export const END_PANEL_HEIGHT = 240;
+export const END_PANEL_RADIUS = 16;
+/** Opacity of the dimming layer behind the end-screen panel (0..1). */
+export const END_SCREEN_DIM_ALPHA = 0.6;
+/** End-screen fade-in tween duration (milliseconds). */
+export const END_SCREEN_FADE_MS = 280;
+
+/** Backdrop gradient tones (top -> bottom) and faint grid styling. */
+export const BACKGROUND_TOP_COLOR = 0x22222f;
+export const BACKGROUND_BOTTOM_COLOR = 0x101018;
+export const BACKGROUND_GRID_COLOR = 0x2e2e3d;
+export const BACKGROUND_GRID_SPACING = 40;
+export const BACKGROUND_GRID_ALPHA = 0.25;
+
+/** Brick decorative border thickness and how much to lighten the fill (0..1). */
+export const BRICK_BORDER_WIDTH = 2;
+export const BRICK_HIGHLIGHT_AMOUNT = 0.35;
+
+/** Paddle decorative top-highlight thickness and lighten amount (0..1). */
+export const PADDLE_BORDER_WIDTH = 2;
+export const PADDLE_HIGHLIGHT_AMOUNT = 0.4;
+
+/** Power-up pickup decorative border lighten amount (0..1). */
+export const POWERUP_HIGHLIGHT_AMOUNT = 0.4;
+
+/** Brick-destroy particle burst: count, speed range, lifespan (ms). */
+export const BRICK_PARTICLE_COUNT = 12;
+export const BRICK_PARTICLE_SPEED_MIN = 60;
+export const BRICK_PARTICLE_SPEED_MAX = 180;
+export const BRICK_PARTICLE_LIFESPAN_MS = 360;
+/** Starting scale of a burst particle (shrinks to 0 over its lifespan). */
+export const BRICK_PARTICLE_SCALE_START = 0.9;
+
+/** Paddle bounce squash tween: target scaleY and half-duration (ms). */
+export const PADDLE_SQUASH_SCALE_Y = 0.7;
+export const PADDLE_SQUASH_MS = 90;
+
+/** Ball-lost camera feedback: flash duration (ms), shake duration + intensity. */
+export const BALL_LOST_FLASH_MS = 180;
+export const SCREEN_SHAKE_MS = 200;
+export const SCREEN_SHAKE_INTENSITY = 0.008;
+
+/** Power-up-collected HUD cue: toast duration (ms). */
+export const POWERUP_CUE_MS = 700;
+
+/** Ball soft-glow outer strength (WebGL postFX only; ignored on Canvas). */
+export const BALL_GLOW_STRENGTH = 4;

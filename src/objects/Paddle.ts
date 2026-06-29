@@ -1,14 +1,17 @@
 import Phaser from 'phaser';
 import {
   CANVAS_WIDTH,
+  PADDLE_BORDER_WIDTH,
   PADDLE_COLOR,
   PADDLE_HEIGHT,
+  PADDLE_HIGHLIGHT_AMOUNT,
   PADDLE_SPEED,
   PADDLE_WIDTH,
   PADDLE_Y,
   WIDE_PADDLE_WIDTH,
 } from '../config';
 import { clamp } from '../systems/clamp';
+import { lighten } from '../systems/color';
 
 /**
  * The player paddle: a horizontally-moving rectangle clamped to the canvas.
@@ -28,6 +31,12 @@ export class Paddle extends Phaser.GameObjects.Rectangle {
       PADDLE_WIDTH,
       PADDLE_HEIGHT,
       PADDLE_COLOR,
+    );
+    // Decorative highlight border only — gives the paddle a lit top edge. The
+    // Arcade body is sized in setWide()/below, independent of this stroke.
+    this.setStrokeStyle(
+      PADDLE_BORDER_WIDTH,
+      lighten(PADDLE_COLOR, PADDLE_HIGHLIGHT_AMOUNT),
     );
     scene.add.existing(this);
     scene.physics.add.existing(this);
