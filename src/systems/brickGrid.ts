@@ -15,15 +15,22 @@ export interface BrickGridLayout {
   canvasWidth: number;
   /** Row colors, top to bottom; indexed by row. */
   colors: readonly number[];
+  /**
+   * Row indices whose bricks are hard (2 HP). Bricks in any other row default
+   * to 1 HP. Omit (or leave empty) for an all-single-hit grid.
+   */
+  hardRows?: readonly number[];
 }
 
-/** A single brick's placement and color. `x`/`y` are center coordinates. */
+/** A single brick's placement, color, and durability. `x`/`y` are centers. */
 export interface BrickDescriptor {
   col: number;
   row: number;
   x: number;
   y: number;
   color: number;
+  /** Hit points the brick starts with (1 for normal, 2 for hard rows). */
+  hitPoints: number;
 }
 
 /**
@@ -40,10 +47,12 @@ export function buildBrickGrid(layout: BrickGridLayout): BrickDescriptor[] {
     topOffset,
     canvasWidth,
     colors,
+    hardRows = [],
   } = layout;
 
   const gridWidth = cols * brickWidth + (cols - 1) * gap;
   const leftMargin = (canvasWidth - gridWidth) / 2;
+  const hard = new Set(hardRows);
 
   const bricks: BrickDescriptor[] = [];
   for (let row = 0; row < rows; row++) {
@@ -54,6 +63,7 @@ export function buildBrickGrid(layout: BrickGridLayout): BrickDescriptor[] {
         x: leftMargin + col * (brickWidth + gap) + brickWidth / 2,
         y: topOffset + row * (brickHeight + gap) + brickHeight / 2,
         color: colors[row],
+        hitPoints: hard.has(row) ? 2 : 1,
       });
     }
   }

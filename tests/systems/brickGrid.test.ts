@@ -63,6 +63,35 @@ describe('buildBrickGrid', () => {
       expect(col0[i].y).toBeGreaterThan(col0[i - 1].y);
     }
   });
+
+  it('gives every brick at least one hit point', () => {
+    const bricks = buildBrickGrid(layout);
+    for (const brick of bricks) {
+      expect(brick.hitPoints).toBeGreaterThanOrEqual(1);
+    }
+  });
+
+  it('gives hard-row bricks 2 hit points and others 1', () => {
+    const bricks = buildBrickGrid({ ...layout, hardRows: [0] });
+    for (const brick of bricks) {
+      expect(brick.hitPoints).toBe(brick.row === 0 ? 2 : 1);
+    }
+  });
+
+  it('defaults all bricks to 1 hit point when no hard rows are given', () => {
+    const bricks = buildBrickGrid(layout);
+    for (const brick of bricks) {
+      expect(brick.hitPoints).toBe(1);
+    }
+  });
+
+  it('assigns hit points deterministically for the same layout', () => {
+    const a = buildBrickGrid({ ...layout, hardRows: [0] });
+    const b = buildBrickGrid({ ...layout, hardRows: [0] });
+    expect(a.map((brick) => brick.hitPoints)).toEqual(
+      b.map((brick) => brick.hitPoints),
+    );
+  });
 });
 
 describe('nextBallSpeed', () => {
