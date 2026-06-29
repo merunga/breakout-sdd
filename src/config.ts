@@ -139,6 +139,20 @@ export const BRICK_ROW_POINTS: readonly number[] = Array.from(
   (_, row) => (BRICK_ROWS - row) * 10,
 );
 
+/**
+ * Combo multiplier cap. Consecutive brick destructions between paddle bounces
+ * build a multiplier (1st brick ×1, 2nd ×2, …) that plateaus at this value.
+ * See docs/game-design.md scoring.
+ */
+export const COMBO_MULTIPLIER_MAX = 5;
+
+/**
+ * Bonus added to the score per remaining life on the final-level victory
+ * transition (awarded once, only on a win — never on Game Over).
+ * See docs/game-design.md scoring.
+ */
+export const LIVES_BONUS_PER_LIFE = 500;
+
 /** Number of lives the player starts with. See docs/game-design.md. */
 export const STARTING_LIVES = 3;
 
@@ -395,6 +409,17 @@ export const PADDLE_SQUASH_MS = 90;
 export const BALL_LOST_FLASH_MS = 180;
 export const SCREEN_SHAKE_MS = 200;
 export const SCREEN_SHAKE_INTENSITY = 0.008;
+
+/**
+ * Transient combo `×N` popup (presentation only — shown at the destroyed brick
+ * when the applied multiplier is ≥ 2; no persistent HUD element). Font size,
+ * accent color, rise distance (px) and fade duration (ms) for the rise-and-fade
+ * tween. See docs/game-design.md scoring.
+ */
+export const COMBO_POPUP_FONT_SIZE = 22;
+export const COMBO_POPUP_COLOR = toCssColor(THEME.accent);
+export const COMBO_POPUP_RISE = 36;
+export const COMBO_POPUP_FADE_MS = 600;
 
 /** Power-up-collected HUD cue: toast duration (ms). */
 export const POWERUP_CUE_MS = 700;

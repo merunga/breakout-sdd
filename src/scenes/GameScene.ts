@@ -25,6 +25,12 @@ import {
   BALL_LOST_FLASH_MS,
   SCREEN_SHAKE_MS,
   SCREEN_SHAKE_INTENSITY,
+  HUD_FONT_FAMILY,
+  HUD_FONT_STYLE,
+  COMBO_POPUP_FONT_SIZE,
+  COMBO_POPUP_COLOR,
+  COMBO_POPUP_RISE,
+  COMBO_POPUP_FADE_MS,
   type PowerUpType,
 } from '../config';
 import { Background } from '../objects/Background';
@@ -43,6 +49,7 @@ const EFFECT_DEPTH = 5;
 import {
   initialGameState,
   reduceGameState,
+  comboMultiplier,
   type GameEvent,
   type GameState,
 } from '../systems/scoring';
@@ -235,6 +242,9 @@ export class GameScene extends Phaser.Scene {
         return;
       }
       ball.bounceOffPaddle(this.paddle);
+      // A real bounce interrupts the combo run (resting/caught balls returned
+      // early above and do not reset it).
+      this.applyEvent({ type: 'paddle-hit' });
       // Presentation-only feedback: a quick squash on the paddle.
       this.squashPaddle();
     };
@@ -327,6 +337,12 @@ export class GameScene extends Phaser.Scene {
     this.events.emit('brick-destroyed', { row });
     // Presentation-only feedback: a short color-matched particle burst.
     this.burstBrick(x, y, color);
+    // The reducer (driven synchronously by the emit above) has updated the
+    // combo; surface a transient ×N popup once the multiplier reaches ×2.
+    const multiplier = comboMultiplier(this.state.combo);
+    if (multiplier >= 2) {
+      this.showComboPopup(x, y, multiplier);
+    }
     if (powerUp) {
       this.dropPowerUp(powerUp, x, y);
     }
@@ -547,6 +563,32 @@ export class GameScene extends Phaser.Scene {
     emitter.setDepth(EFFECT_DEPTH);
     emitter.explode(Math.ceil(BRICK_PARTICLE_COUNT / 3));
     this.time.delayedCall(BRICK_PARTICLE_LIFESPAN_MS, () => emitter.destroy());
+  }
+
+  /**
+   * Presentation-only: a transient `×N` combo popup at the destroyed brick that
+   * rises and fades, then destroys itself. Asset-free (a styled Text), time-
+   * boxed, and self-cleaning — no persistent HUD element and no influence on the
+   * deterministic score.
+   */
+  private showComboPopup(x: number, y: number, multiplier: number): void {
+    const popup = this.add
+      .text(x, y, `×${multiplier}`, {
+        fontFamily: HUD_FONT_FAMILY,
+        fontSize: `${COMBO_POPUP_FONT_SIZE}px`,
+        fontStyle: HUD_FONT_STYLE,
+        color: COMBO_POPUP_COLOR,
+      })
+      .setOrigin(0.5)
+      .setDepth(EFFECT_DEPTH);
+    this.tweens.add({
+      targets: popup,
+      y: y - COMBO_POPUP_RISE,
+      alpha: 0,
+      duration: COMBO_POPUP_FADE_MS,
+      ease: 'Quad.easeOut',
+      onComplete: () => popup.destroy(),
+    });
   }
 
   /**
