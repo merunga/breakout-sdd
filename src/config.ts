@@ -171,6 +171,30 @@ export const HIGH_SCORES_MAX = 5;
 /** Number of characters in a high-score initials entry (uppercase A–Z). */
 export const INITIALS_LENGTH = 3;
 
+// ---------------------------------------------------------------------------
+// Audio: runtime-synthesized retro sound (asset-free, Web Audio). See
+// docs/game-design.md (Audio). Gains are kept low so overlapping effects do not
+// clip, and the mute preference persists under a namespaced localStorage key.
+// ---------------------------------------------------------------------------
+
+/**
+ * Namespaced `localStorage` key under which the audio mute preference is stored
+ * (`'true'`/`'false'`). See docs/game-design.md (Audio).
+ */
+export const AUDIO_MUTE_STORAGE_KEY = 'spec-breaker:audio-muted';
+
+/** Keyboard key that toggles audio mute/unmute. See docs/game-design.md. */
+export const AUDIO_MUTE_KEY = 'M';
+
+/** Master output gain (0..1) when unmuted; muting drops this bus to 0. */
+export const AUDIO_MASTER_GAIN = 0.5;
+
+/** Sound-effect bus gain (0..1), feeding the master bus. */
+export const AUDIO_SFX_GAIN = 0.6;
+
+/** Background-music bus gain (0..1) — quieter so music sits under the effects. */
+export const AUDIO_MUSIC_GAIN = 0.18;
+
 /**
  * Per-level increment (pixels per second) added to the ball's starting speed:
  * level 1 starts at `BALL_SPEED`, each later level a little faster, clamped to

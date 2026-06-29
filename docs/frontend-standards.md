@@ -8,9 +8,10 @@ Extends `docs/base-standards.md`. This is a frontend-only project: there are no 
 src/
 ├── main.ts              # Phaser.Game config + scene registration
 ├── scenes/              # One file per scene
-├── objects/             # Game objects (Paddle, Ball, BrickGrid, PowerUp, Bolt)
-├── systems/             # Pure logic, no Phaser deps (scoring, level data)
-└── config.ts            # Constants (sizes, speeds, colors)
+├── objects/             # Game objects (Paddle, Ball, BrickGrid, PowerUp, Bolt, AudioManager)
+├── audio/               # Web Audio playback engine (browser-coupled, Phaser-free)
+├── systems/             # Pure logic, no Phaser deps (scoring, level data, audio recipes/settings)
+└── config.ts            # Constants (sizes, speeds, colors, audio gains)
 tests/                   # Vitest, mirrors src/
 ```
 
@@ -31,6 +32,8 @@ Scenes emit named events on their event emitter (`this.events`) so other systems
 | Event | Emitter | When | Payload |
 |---|---|---|---|
 | `ball-lost` | `GameScene` | The last ball in play exits the bottom edge of the canvas | none |
+| `paddle-bounce` | `GameScene` | A moving ball bounces off the paddle | none |
+| `wall-bounce` | `GameScene` | A ball rebounds off the top/left/right world bounds | none |
 | `brick-destroyed` | `GameScene` | A brick is destroyed by the ball | `{ row: number }` |
 | `level-cleared` | `GameScene` | The last brick is destroyed | none |
 | `score-changed` | `GameScene` | The score changes | `{ score: number }` |
@@ -41,6 +44,17 @@ Scenes emit named events on their event emitter (`this.events`) so other systems
 | `powerup-expired` | `GameScene` | A time-boxed power-up effect ends | `{ type: PowerUpType }` |
 
 `GameScene` is the single source of truth for game state (score, lives, status, `level`, and `combo`). It consumes its own `ball-lost` (decrement lives, reset combo), `brick-destroyed` (award points by row × the combo multiplier), and `level-cleared` (advance/win, reset combo) through the pure `systems/scoring.ts` reducer, then emits the derived `score-changed` / `lives-changed` / `game-over` events. The reducer also accepts an internal `paddle-hit` event — **not** a cross-scene emitted event; `GameScene` applies it inline from the ball↔paddle collider on a real bounce to reset the combo — so the emitted-events table above is unchanged. Score now includes the **combo multiplier** (capped at `COMBO_MULTIPLIER_MAX`) on each destruction and an end-of-game **lives-remaining bonus** (`LIVES_BONUS_PER_LIFE` per life) folded into the Victory transition; both are carried by the existing `score-changed` / `game-won` payloads, so no contract changes. The transient `×N` combo popup is asset-free, time-boxed self-cleaning juice in `GameScene` (no HUD field). `UIScene` is pure presentation: it subscribes to those derived events (plus `level-cleared`) to render the HUD and the Game Over / Victory screens, and persists across `GameScene` restarts. While lives remain, the ball resets on the paddle and relaunches on input; at 0 lives the ball stops and the game ends. Destroyed bricks may drop power-ups: `GameScene` spawns and resolves them (catch effects, multiball ball collection, last-ball loss gating) and emits the `powerup-*` events; `UIScene` consumes them to show an active-effect indicator. See [game-design.md](./game-design.md) for power-up rules.
+
+## Audio
+
+Audio is **asset-free**: every sound is synthesized at runtime via the Web Audio API — no audio files ship. The layering mirrors the rest of the project:
+
+- **`systems/audioSynth.ts` (pure, unit-tested).** The sound-recipe catalog: a `SoundSpec` (sequence of oscillator `ToneStep`s) per gameplay moment (`ball-paddle`, `ball-wall`, `brick-break`, `powerup`, `ball-lost`, `level-cleared`, `game-over`, `game-won`), plus the background-music loop data. No Web Audio, no Phaser.
+- **`systems/audioSettings.ts` (pure, unit-tested).** Mute-preference persistence through an injectable `StorageLike` (defaults to `localStorage`), following `highScores.ts` — total load (defaults to unmuted), best-effort save.
+- **`audio/AudioEngine.ts` (browser-coupled, Phaser-free).** Owns one lazily-created `AudioContext` and a master → sfx/music gain graph. Schedules tones on the Web Audio clock, snaps the master bus to 0 on mute, suspends/resumes the context on pause, and loops the music. Gains (`AUDIO_*_GAIN` in `config.ts`) are kept low and envelopes short so overlapping sounds do not clip.
+- **`objects/AudioManager.ts` (Phaser-coupled).** Subscribes once to `GameScene`'s events, maps each to a catalog sound played through the engine, and owns mute + music lifecycle.
+
+`UIScene` owns the single `AudioManager` for the session (it persists across `GameScene` restarts): it seeds the persisted mute state, binds the mute key (`AUDIO_MUTE_KEY`, default `M`) and the bottom-left `SOUND ON`/`SOUND OFF` indicator, unlocks the context on the first welcome-screen gesture (autoplay policy), and suspends/resumes audio with pause. Two additive emissions were added for audio — `paddle-bounce` and `wall-bounce` (the reducer's `paddle-hit` is internal-only and never reaches the emitter); every other moment reuses an existing event, so no gameplay logic changed.
 
 ## Testing
 

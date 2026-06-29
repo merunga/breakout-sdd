@@ -70,6 +70,7 @@ Base points per destroyed brick are `(BRICK_ROWS − row) × 10` — the top row
 - **Pause/resume**: `P` or `Esc` toggles pause. Pausing freezes gameplay — physics, ball/paddle motion, and power-up effect countdowns — and shows a "PAUSED" overlay; the same keys resume with effects retaining their remaining time. The overlay also has a RESTART button; activating it asks for confirmation (the current run will be lost) before restarting from level 1 — CONFIRM restarts, CANCEL returns to the paused overlay with the run intact. Space never pauses. Pause is ignored on end screens and on the welcome screen.
 - **Welcome screen**: on initial start, a welcome screen (end-screen panel styling) lists the controls, the clear-all-levels objective, and the top-5 high scores; Space or click dismisses it and begins play. It is shown only at initial start, not between levels or on restart.
 - **Initials entry**: when a finished run qualifies for the high-score table, an initials-entry overlay precedes the end screen — type three A–Z letters, Backspace corrects, Enter or Space confirms (see High Scores).
+- **Mute**: `M` toggles all audio on/off at any time. The preference persists across sessions and a bottom-left `SOUND ON`/`SOUND OFF` indicator shows the current state (see Audio).
 - **Developer shortcut (not a player control)**: pressing `Shift`+`L` during play completes the current level via the normal completion path (advance to the next level, or Victory after level 10), for walking the whole progression during QA. It is intentionally undocumented in the in-game controls and does nothing while paused or on the welcome/end screens.
 
 ## Lives
@@ -102,13 +103,25 @@ Base points per destroyed brick are `(BRICK_ROWS − row) × 10` — the top row
 - **Multiball lives rule**: with more than one ball in play, a ball lost off the bottom is removed silently. A life is lost only when the **last** ball is lost, after which the normal reset/relaunch (or Game Over at 0 lives) applies.
 - The HUD shows a separate countdown for each active time-boxed effect (multiple can run at once); instant effects show no countdown. Restarting clears all power-up entities, laser bolts, extra balls, and active effects (paddle width, ball speed, laser/sticky/slow state, and any sticky-held balls).
 
+## Audio
+
+The game has retro / 8-bit sound, **synthesized at runtime via the Web Audio API** — no audio files ship, consistent with the generated-texture approach.
+
+- **Sound effects** play on the key gameplay moments: ball→paddle bounce, ball→wall bounce, brick break, power-up collected, ball lost, level cleared, Game Over, and Victory. Each is an audibly distinct short tone (or arpeggio).
+- **Mute toggle**: `M` mutes/unmutes all audio. The preference persists in `localStorage` under `AUDIO_MUTE_STORAGE_KEY` (`spec-breaker:audio-muted`) and defaults to **unmuted** on first run; a bottom-left `SOUND ON`/`SOUND OFF` indicator reflects the state.
+- **Autoplay-safe**: the audio context is created/resumed on the first user interaction (the welcome-screen Space/click that starts play), so playback is not blocked by the browser's autoplay policy.
+- **Pause-aware**: audio is suspended while the game is paused and resumes on unpause.
+- **Background music**: a light, asset-free retro loop plays during play, governed by the same mute toggle and pause behavior.
+
+Audio is presentation only — it observes existing gameplay events and changes no rules, scoring, lives, or determinism. See `docs/frontend-standards.md` (Audio) for the module layering.
+
 ## Scenes
 
 | Scene | Responsibility |
 |---|---|
 | \`BootScene\` | Asset loading |
 | \`GameScene\` | Gameplay, physics, collisions |
-| \`UIScene\` | HUD (score, lives, level, high score, active power-up), overlays (welcome with high-score list, pause, initials entry, game over, win) |
+| \`UIScene\` | HUD (score, lives, level, high score, active power-up, audio mute indicator), overlays (welcome with high-score list, pause, initials entry, game over, win); owns the session `AudioManager` |
 
 ## Canvas
 

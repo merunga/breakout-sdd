@@ -1,5 +1,10 @@
 import { describe, it, expect } from 'vitest';
 import {
+  AUDIO_MASTER_GAIN,
+  AUDIO_MUSIC_GAIN,
+  AUDIO_MUTE_KEY,
+  AUDIO_MUTE_STORAGE_KEY,
+  AUDIO_SFX_GAIN,
   BACKGROUND_COLOR,
   BALL_COLOR,
   BALL_RADIUS,
@@ -57,5 +62,21 @@ describe('high-score constants', () => {
     expect(HIGH_SCORES_STORAGE_KEY).toBe('spec-breaker:highscores');
     expect(HIGH_SCORES_MAX).toBe(5);
     expect(INITIALS_LENGTH).toBe(3);
+  });
+});
+
+describe('audio constants', () => {
+  it('defines the namespaced mute storage key and toggle key', () => {
+    expect(AUDIO_MUTE_STORAGE_KEY).toBe('spec-breaker:audio-muted');
+    expect(AUDIO_MUTE_KEY).toBe('M');
+  });
+
+  it('keeps every audio bus gain within a non-clipping (0..1] range', () => {
+    for (const gain of [AUDIO_MASTER_GAIN, AUDIO_SFX_GAIN, AUDIO_MUSIC_GAIN]) {
+      expect(gain).toBeGreaterThan(0);
+      expect(gain).toBeLessThanOrEqual(1);
+    }
+    // Music sits under the effects.
+    expect(AUDIO_MUSIC_GAIN).toBeLessThan(AUDIO_SFX_GAIN);
   });
 });

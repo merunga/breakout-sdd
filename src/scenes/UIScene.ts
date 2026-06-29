@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import {
+  AUDIO_MUTE_KEY,
   CANVAS_HEIGHT,
   CANVAS_WIDTH,
   END_PANEL_HEIGHT,
@@ -40,6 +41,8 @@ import {
   saveHighScores,
   type HighScoreTable,
 } from '../systems/highScores';
+import { loadAudioMuted, saveAudioMuted } from '../systems/audioSettings';
+import { AudioManager } from '../objects/AudioManager';
 
 /** Build a chunky retro HUD text style (asset-free: bold, spaced, shadowed). */
 function retroStyle(
@@ -122,6 +125,10 @@ export class UIScene extends Phaser.Scene {
   private powerUpText!: Phaser.GameObjects.Text;
   /** Top-right current-level readout. */
   private levelText!: Phaser.GameObjects.Text;
+  /** Bottom-left audio on/off indicator, toggled by the mute key. */
+  private muteText!: Phaser.GameObjects.Text;
+  /** Drives all sound: subscribes to GameScene events and owns mute + music. */
+  private audioManager!: AudioManager;
   /**
    * In-memory high-score table — the source of truth after load. Loaded once in
    * `create()` (UIScene persists across GameScene restarts) and updated when a
@@ -197,7 +204,19 @@ export class UIScene extends Phaser.Scene {
       )
       .setOrigin(1, 1);
 
+    // Bottom-left: audio on/off indicator (toggled with the mute key).
+    this.muteText = this.add
+      .text(HUD_MARGIN, CANVAS_HEIGHT - HUD_MARGIN, '', POWERUP_STYLE)
+      .setOrigin(0, 1);
+
     const game = this.scene.get('GameScene');
+
+    // One audio manager for the whole session (UIScene persists across
+    // GameScene restarts): it subscribes to GameScene's gameplay events and
+    // owns mute + music. Seed it with the persisted mute preference.
+    this.audioManager = new AudioManager(game.events, loadAudioMuted());
+    this.updateMuteIndicator();
+
     game.events.on('score-changed', this.onScoreChanged, this);
     game.events.on('lives-changed', this.onLivesChanged, this);
     game.events.on('level-changed', this.onLevelChanged, this);
@@ -211,6 +230,7 @@ export class UIScene extends Phaser.Scene {
     // resume both firing on one press.
     this.input.keyboard?.on('keydown-P', this.onPauseKey, this);
     this.input.keyboard?.on('keydown-ESC', this.onPauseKey, this);
+    this.input.keyboard?.on(`keydown-${AUDIO_MUTE_KEY}`, this.onMuteKey, this);
 
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       game.events.off('score-changed', this.onScoreChanged, this);
@@ -222,7 +242,13 @@ export class UIScene extends Phaser.Scene {
       game.events.off('powerup-expired', this.onPowerUpExpired, this);
       this.input.keyboard?.off('keydown-P', this.onPauseKey, this);
       this.input.keyboard?.off('keydown-ESC', this.onPauseKey, this);
+      this.input.keyboard?.off(
+        `keydown-${AUDIO_MUTE_KEY}`,
+        this.onMuteKey,
+        this,
+      );
       this.input.keyboard?.off('keydown', this.onInitialsKey, this);
+      this.audioManager.destroy();
     });
 
     // Initial start only (UIScene persists across GameScene restarts, so this
@@ -397,6 +423,20 @@ export class UIScene extends Phaser.Scene {
     });
   }
 
+  /** Toggle audio mute, persist the new preference, and refresh the indicator. */
+  private readonly onMuteKey = (): void => {
+    const muted = this.audioManager.toggleMute();
+    saveAudioMuted(muted);
+    this.updateMuteIndicator();
+  };
+
+  /** Reflect the current mute state in the bottom-left indicator. */
+  private updateMuteIndicator(): void {
+    const muted = this.audioManager.isMuted;
+    this.muteText.setText(muted ? 'SOUND OFF' : 'SOUND ON');
+    this.muteText.setColor(toCssColor(muted ? THEME.textMuted : THEME.accent));
+  }
+
   /**
    * P/Esc toggle: pause if playing, resume if paused. Ignored while the welcome
    * or an end screen is shown. One persistent listener per key handles both
@@ -421,6 +461,7 @@ export class UIScene extends Phaser.Scene {
   /** Pause gameplay and show the "PAUSED" overlay (with a RESTART button). */
   private pauseGame(): void {
     this.scene.pause('GameScene');
+    this.audioManager.suspend();
     this.pausedOverlay = this.buildOverlayPanel('PAUSED', THEME.accent, [
       'Press P or Esc to resume',
     ]);
@@ -506,6 +547,7 @@ export class UIScene extends Phaser.Scene {
     this.pausedOverlay.destroy();
     this.pausedOverlay = undefined;
     this.scene.resume('GameScene');
+    this.audioManager.resume();
   }
 
   /**
@@ -539,6 +581,9 @@ export class UIScene extends Phaser.Scene {
     this.input.off('pointerdown', this.startGame, this);
     this.welcomeScreen.destroy();
     this.welcomeScreen = undefined;
+    // First user gesture: unlock the audio context (autoplay policy) and start
+    // the background-music loop.
+    this.audioManager.unlock();
     this.scene.resume('GameScene');
   };
 
@@ -928,6 +973,7 @@ export class UIScene extends Phaser.Scene {
     }
     // Unpause first so the scene restart runs from a running state, then reset.
     this.scene.resume('GameScene');
+    this.audioManager.resume();
     this.resetHudAndRestart();
   };
 

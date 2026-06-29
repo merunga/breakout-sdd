@@ -125,10 +125,14 @@ export class GameScene extends Phaser.Scene {
     this.events.on('brick-destroyed', this.onBrickDestroyed, this);
     this.events.on('ball-lost', this.onBallLost, this);
     this.events.on('level-cleared', this.onLevelCleared, this);
+    // Re-broadcast each ball↔wall rebound as a `wall-bounce` event so the audio
+    // layer can play a bounce sound (physics behavior is unchanged).
+    this.physics.world.on('worldbounds', this.onWorldBounds, this);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.events.off('brick-destroyed', this.onBrickDestroyed, this);
       this.events.off('ball-lost', this.onBallLost, this);
       this.events.off('level-cleared', this.onLevelCleared, this);
+      this.physics.world.off('worldbounds', this.onWorldBounds, this);
       // Cancel every power-up timer so a restart never fires a stale callback
       // against fresh objects. Entities (bolts, extra balls, falling power-ups)
       // and the held-ball set are torn down by the scene restart and re-created
@@ -245,6 +249,9 @@ export class GameScene extends Phaser.Scene {
       // A real bounce interrupts the combo run (resting/caught balls returned
       // early above and do not reset it).
       this.applyEvent({ type: 'paddle-hit' });
+      // Cross-scene event for the audio layer (the reducer's `paddle-hit` above
+      // is internal-only and never reaches the emitter).
+      this.events.emit('paddle-bounce');
       // Presentation-only feedback: a quick squash on the paddle.
       this.squashPaddle();
     };
@@ -310,6 +317,15 @@ export class GameScene extends Phaser.Scene {
 
   private readonly onLevelCleared = (): void => {
     this.applyEvent({ type: 'level-cleared' });
+  };
+
+  /**
+   * A ball hit a world boundary (top/left/right — the bottom does not collide).
+   * Surface it as a `wall-bounce` event for the audio layer; physics already
+   * handled the rebound via the body's bounce settings.
+   */
+  private readonly onWorldBounds = (): void => {
+    this.events.emit('wall-bounce');
   };
 
   /**
