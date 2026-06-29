@@ -11,11 +11,17 @@ import {
   END_TITLE_FONT_SIZE,
   HUD_FONT_FAMILY,
   HUD_FONT_SIZE,
+  HUD_FONT_STYLE,
+  HUD_LETTER_SPACING,
   HUD_LINE_GAP,
-  HUD_LIVES_FONT_SIZE,
   HUD_MARGIN,
+  HUD_NUP_FONT_SIZE,
   HUD_POWERUP_FONT_SIZE,
-  LIFE_GLYPH,
+  HUD_SCORE_LABEL_FONT_SIZE,
+  HUD_SCORE_VALUE_FONT_SIZE,
+  HUD_SHADOW_BLUR,
+  HUD_SHADOW_COLOR,
+  HUD_SHADOW_OFFSET,
   POWERUP_CUE_MS,
   STARTING_LIVES,
   THEME,
@@ -23,28 +29,41 @@ import {
   type PowerUpType,
 } from '../config';
 import { toCssColor } from '../systems/color';
-import { formatLives } from '../systems/lives';
+import { formatLivesIndicator } from '../systems/lives';
 
-const SCORE_STYLE: Phaser.Types.GameObjects.Text.TextStyle = {
-  fontFamily: HUD_FONT_FAMILY,
-  fontSize: `${HUD_FONT_SIZE}px`,
-  color: toCssColor(THEME.text),
-};
+/** Build a chunky retro HUD text style (asset-free: bold, spaced, shadowed). */
+function retroStyle(
+  sizePx: number,
+  color: number,
+): Phaser.Types.GameObjects.Text.TextStyle {
+  return {
+    fontFamily: HUD_FONT_FAMILY,
+    fontSize: `${sizePx}px`,
+    fontStyle: HUD_FONT_STYLE,
+    color: toCssColor(color),
+    letterSpacing: HUD_LETTER_SPACING,
+    shadow: {
+      offsetX: HUD_SHADOW_OFFSET,
+      offsetY: HUD_SHADOW_OFFSET,
+      color: HUD_SHADOW_COLOR,
+      blur: HUD_SHADOW_BLUR,
+      fill: true,
+    },
+  };
+}
 
-const LIVES_STYLE: Phaser.Types.GameObjects.Text.TextStyle = {
-  fontFamily: HUD_FONT_FAMILY,
-  fontSize: `${HUD_LIVES_FONT_SIZE}px`,
-  color: toCssColor(THEME.danger),
-};
-
-const POWERUP_STYLE: Phaser.Types.GameObjects.Text.TextStyle = {
-  fontFamily: HUD_FONT_FAMILY,
-  fontSize: `${HUD_POWERUP_FONT_SIZE}px`,
-  color: toCssColor(THEME.accent),
-};
+const NUP_STYLE = retroStyle(HUD_NUP_FONT_SIZE, THEME.success);
+const SCORE_STYLE = retroStyle(HUD_FONT_SIZE, THEME.text);
+const SCORE_LABEL_STYLE = retroStyle(
+  HUD_SCORE_LABEL_FONT_SIZE,
+  THEME.textMuted,
+);
+const SCORE_VALUE_STYLE = retroStyle(HUD_SCORE_VALUE_FONT_SIZE, THEME.accent);
+const POWERUP_STYLE = retroStyle(HUD_POWERUP_FONT_SIZE, THEME.accent);
 
 /**
- * HUD and overlays for score, lives, and the end-game screens.
+ * HUD and overlays for score, lives, and the end-game screens — a chunky retro
+ * arcade look (asset-free styled monospace).
  *
  * Pure presentation: it holds no game logic. It reads `GameScene` state events
  * (`score-changed`, `lives-changed`, `game-over`, `level-cleared`) and the
@@ -53,8 +72,13 @@ const POWERUP_STYLE: Phaser.Types.GameObjects.Text.TextStyle = {
  * via `scene.launch()` and persists across `GameScene` restarts.
  */
 export class UIScene extends Phaser.Scene {
+  /** Top-left arcade `NUP` lives indicator. */
+  private nupText!: Phaser.GameObjects.Text;
+  /** Top-left score readout under the `NUP` indicator. */
   private scoreText!: Phaser.GameObjects.Text;
-  private livesText!: Phaser.GameObjects.Text;
+  /** Center score value (under the `SCORE` label). */
+  private centerScoreText!: Phaser.GameObjects.Text;
+  /** Bottom-right active power-up indicator. */
   private powerUpText!: Phaser.GameObjects.Text;
   private endScreen: Phaser.GameObjects.Container | undefined;
   private score = 0;
@@ -69,20 +93,46 @@ export class UIScene extends Phaser.Scene {
     this.score = 0;
     this.widePaddleEndsAt = undefined;
 
-    this.scoreText = this.add
-      .text(HUD_MARGIN, HUD_MARGIN, this.scoreLabel(0), SCORE_STYLE)
+    // Top-left: NUP lives indicator with the score below it.
+    this.nupText = this.add
+      .text(
+        HUD_MARGIN,
+        HUD_MARGIN,
+        formatLivesIndicator(STARTING_LIVES),
+        NUP_STYLE,
+      )
       .setOrigin(0, 0);
-    this.livesText = this.add
+    this.scoreText = this.add
+      .text(
+        HUD_MARGIN,
+        HUD_MARGIN + HUD_NUP_FONT_SIZE + 6,
+        this.scoreLabel(0),
+        SCORE_STYLE,
+      )
+      .setOrigin(0, 0);
+
+    // Center: SCORE label + value.
+    this.add
+      .text(CANVAS_WIDTH / 2, HUD_MARGIN, 'SCORE', SCORE_LABEL_STYLE)
+      .setOrigin(0.5, 0);
+    this.centerScoreText = this.add
+      .text(
+        CANVAS_WIDTH / 2,
+        HUD_MARGIN + HUD_SCORE_LABEL_FONT_SIZE + 4,
+        '0',
+        SCORE_VALUE_STYLE,
+      )
+      .setOrigin(0.5, 0);
+
+    // Bottom-right: active power-up indicator.
+    this.powerUpText = this.add
       .text(
         CANVAS_WIDTH - HUD_MARGIN,
-        HUD_MARGIN,
-        this.livesLabel(STARTING_LIVES),
-        LIVES_STYLE,
+        CANVAS_HEIGHT - HUD_MARGIN,
+        '',
+        POWERUP_STYLE,
       )
-      .setOrigin(1, 0);
-    this.powerUpText = this.add
-      .text(HUD_MARGIN, HUD_MARGIN + HUD_LINE_GAP, '', POWERUP_STYLE)
-      .setOrigin(0, 0);
+      .setOrigin(1, 1);
 
     const game = this.scene.get('GameScene');
     game.events.on('score-changed', this.onScoreChanged, this);
@@ -107,15 +157,11 @@ export class UIScene extends Phaser.Scene {
       return;
     }
     const remainingMs = Math.max(0, this.widePaddleEndsAt - this.time.now);
-    this.powerUpText.setText(`Wide: ${Math.ceil(remainingMs / 1000)}s`);
+    this.powerUpText.setText(`WIDE ${Math.ceil(remainingMs / 1000)}s`);
   }
 
   private scoreLabel(score: number): string {
-    return `Score: ${score}`;
-  }
-
-  private livesLabel(lives: number): string {
-    return formatLives(lives, LIFE_GLYPH);
+    return `${score}`;
   }
 
   // Arrow properties: stable bound references so the same handler can be
@@ -123,10 +169,11 @@ export class UIScene extends Phaser.Scene {
   private readonly onScoreChanged = (payload: { score: number }): void => {
     this.score = payload.score;
     this.scoreText.setText(this.scoreLabel(payload.score));
+    this.centerScoreText.setText(this.scoreLabel(payload.score));
   };
 
   private readonly onLivesChanged = (payload: { lives: number }): void => {
-    this.livesText.setText(this.livesLabel(payload.lives));
+    this.nupText.setText(formatLivesIndicator(payload.lives));
   };
 
   private readonly onPowerUpCollected = (payload: {
@@ -151,14 +198,15 @@ export class UIScene extends Phaser.Scene {
 
   /** Brief, self-destructing toast announcing a collected power-up. */
   private showPowerUpCue(type: PowerUpType): void {
-    const label = type === 'wide-paddle' ? 'Wide Paddle!' : 'Multiball!';
+    const label = type === 'wide-paddle' ? 'WIDE PADDLE!' : 'MULTIBALL!';
     const cue = this.add
-      .text(CANVAS_WIDTH / 2, HUD_MARGIN + HUD_LINE_GAP, label, {
-        fontFamily: HUD_FONT_FAMILY,
-        fontSize: `${HUD_POWERUP_FONT_SIZE}px`,
-        color: toCssColor(THEME.accent),
-      })
-      .setOrigin(0.5, 0);
+      .text(
+        CANVAS_WIDTH - HUD_MARGIN,
+        CANVAS_HEIGHT - HUD_MARGIN - HUD_LINE_GAP,
+        label,
+        retroStyle(HUD_POWERUP_FONT_SIZE, THEME.success),
+      )
+      .setOrigin(1, 1);
     this.tweens.add({
       targets: cue,
       alpha: 0,
@@ -176,11 +224,11 @@ export class UIScene extends Phaser.Scene {
   }
 
   private readonly onGameOver = (payload: { score: number }): void => {
-    this.showEndScreen('Game Over', payload.score, THEME.danger);
+    this.showEndScreen('GAME OVER', payload.score, THEME.danger);
   };
 
   private readonly onLevelCleared = (): void => {
-    this.showEndScreen('You Win', this.score, THEME.success);
+    this.showEndScreen('YOU WIN', this.score, THEME.success);
   };
 
   /**
@@ -232,25 +280,28 @@ export class UIScene extends Phaser.Scene {
     );
 
     const titleText = this.add
-      .text(centerX, centerY - 56, title, {
-        fontFamily: HUD_FONT_FAMILY,
-        fontSize: `${END_TITLE_FONT_SIZE}px`,
-        color: toCssColor(accentColor),
-      })
+      .text(
+        centerX,
+        centerY - 56,
+        title,
+        retroStyle(END_TITLE_FONT_SIZE, accentColor),
+      )
       .setOrigin(0.5);
     const scoreText = this.add
-      .text(centerX, centerY + 4, `Final Score: ${finalScore}`, {
-        fontFamily: HUD_FONT_FAMILY,
-        fontSize: `${END_TEXT_FONT_SIZE}px`,
-        color: toCssColor(THEME.text),
-      })
+      .text(
+        centerX,
+        centerY + 4,
+        `FINAL SCORE: ${finalScore}`,
+        retroStyle(END_TEXT_FONT_SIZE, THEME.text),
+      )
       .setOrigin(0.5);
     const hintText = this.add
-      .text(centerX, centerY + 52, 'Press Space or click to restart', {
-        fontFamily: HUD_FONT_FAMILY,
-        fontSize: `${END_TEXT_FONT_SIZE}px`,
-        color: toCssColor(THEME.textMuted),
-      })
+      .text(
+        centerX,
+        centerY + 52,
+        'Press Space or click to restart',
+        retroStyle(END_TEXT_FONT_SIZE, THEME.textMuted),
+      )
       .setOrigin(0.5);
 
     this.endScreen = this.add
@@ -281,7 +332,8 @@ export class UIScene extends Phaser.Scene {
 
     this.score = 0;
     this.scoreText.setText(this.scoreLabel(0));
-    this.livesText.setText(this.livesLabel(STARTING_LIVES));
+    this.centerScoreText.setText(this.scoreLabel(0));
+    this.nupText.setText(formatLivesIndicator(STARTING_LIVES));
     // A restart mid-effect won't emit `powerup-expired`, so clear it here.
     this.clearWidePaddleIndicator();
 
