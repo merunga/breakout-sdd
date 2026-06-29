@@ -26,6 +26,9 @@ import {
   STARTING_LIVES,
   THEME,
   WIDE_PADDLE_DURATION_MS,
+  LASER_DURATION_MS,
+  SLOW_BALL_DURATION_MS,
+  STICKY_DURATION_MS,
   type PowerUpType,
 } from '../config';
 import { toCssColor } from '../systems/color';
@@ -62,6 +65,36 @@ const SCORE_VALUE_STYLE = retroStyle(HUD_SCORE_VALUE_FONT_SIZE, THEME.accent);
 const POWERUP_STYLE = retroStyle(HUD_POWERUP_FONT_SIZE, THEME.accent);
 
 /**
+ * Duration (ms) of each time-boxed effect, keyed by power-up type. Only types
+ * present here get a HUD countdown; instant effects (multiball, extra-life) are
+ * absent and so never show an indicator.
+ */
+const EFFECT_DURATIONS: Partial<Record<PowerUpType, number>> = {
+  'wide-paddle': WIDE_PADDLE_DURATION_MS,
+  laser: LASER_DURATION_MS,
+  'slow-ball': SLOW_BALL_DURATION_MS,
+  sticky: STICKY_DURATION_MS,
+};
+
+/** Short HUD countdown label per time-boxed effect. */
+const EFFECT_LABELS: Partial<Record<PowerUpType, string>> = {
+  'wide-paddle': 'WIDE',
+  laser: 'LASER',
+  'slow-ball': 'SLOW',
+  sticky: 'STICKY',
+};
+
+/** Toast label shown briefly when any power-up is collected. */
+const CUE_LABELS: Record<PowerUpType, string> = {
+  'wide-paddle': 'WIDE PADDLE!',
+  multiball: 'MULTIBALL!',
+  laser: 'LASER!',
+  'slow-ball': 'SLOW BALL!',
+  sticky: 'STICKY PADDLE!',
+  'extra-life': 'EXTRA LIFE!',
+};
+
+/**
  * HUD and overlays for score, lives, and the end-game screens — a chunky retro
  * arcade look (asset-free styled monospace).
  *
@@ -78,12 +111,15 @@ export class UIScene extends Phaser.Scene {
   private scoreText!: Phaser.GameObjects.Text;
   /** Center score value (under the `SCORE` label). */
   private centerScoreText!: Phaser.GameObjects.Text;
-  /** Bottom-right active power-up indicator. */
+  /** Bottom-right active power-up indicator (one countdown line per effect). */
   private powerUpText!: Phaser.GameObjects.Text;
   private endScreen: Phaser.GameObjects.Container | undefined;
   private score = 0;
-  /** Scene-clock timestamp (ms) when the wide-paddle effect ends, if active. */
-  private widePaddleEndsAt: number | undefined;
+  /**
+   * Active time-boxed effects → scene-clock timestamp (ms) when each ends.
+   * Multiple effects can be active at once; each renders its own countdown.
+   */
+  private readonly activeEffects = new Map<PowerUpType, number>();
 
   constructor() {
     super('UIScene');
@@ -91,7 +127,7 @@ export class UIScene extends Phaser.Scene {
 
   create(): void {
     this.score = 0;
-    this.widePaddleEndsAt = undefined;
+    this.activeEffects.clear();
 
     // Top-left: NUP lives indicator with the score below it.
     this.nupText = this.add
@@ -153,11 +189,19 @@ export class UIScene extends Phaser.Scene {
   }
 
   override update(): void {
-    if (this.widePaddleEndsAt === undefined) {
+    if (this.activeEffects.size === 0) {
+      this.powerUpText.setText('');
       return;
     }
-    const remainingMs = Math.max(0, this.widePaddleEndsAt - this.time.now);
-    this.powerUpText.setText(`WIDE ${Math.ceil(remainingMs / 1000)}s`);
+    // One countdown line per active effect, stacked bottom-right.
+    const lines: string[] = [];
+    for (const [type, endsAt] of this.activeEffects) {
+      const remainingMs = Math.max(0, endsAt - this.time.now);
+      lines.push(
+        `${EFFECT_LABELS[type] ?? ''} ${Math.ceil(remainingMs / 1000)}s`,
+      );
+    }
+    this.powerUpText.setText(lines.join('\n'));
   }
 
   private scoreLabel(score: number): string {
@@ -181,24 +225,23 @@ export class UIScene extends Phaser.Scene {
   }): void => {
     // Presentation-only cue for any collected power-up.
     this.showPowerUpCue(payload.type);
-    // Wide paddle is time-boxed: (re)start the HUD countdown. Multiball is
-    // instantaneous, so it shows no indicator.
-    if (payload.type === 'wide-paddle') {
-      this.widePaddleEndsAt = this.time.now + WIDE_PADDLE_DURATION_MS;
+    // Time-boxed effects (re)start their HUD countdown; instant effects
+    // (multiball, extra-life) have no duration here and so show no indicator.
+    const duration = EFFECT_DURATIONS[payload.type];
+    if (duration !== undefined) {
+      this.activeEffects.set(payload.type, this.time.now + duration);
     }
   };
 
   private readonly onPowerUpExpired = (payload: {
     type: PowerUpType;
   }): void => {
-    if (payload.type === 'wide-paddle') {
-      this.clearWidePaddleIndicator();
-    }
+    this.activeEffects.delete(payload.type);
   };
 
   /** Brief, self-destructing toast announcing a collected power-up. */
   private showPowerUpCue(type: PowerUpType): void {
-    const label = type === 'wide-paddle' ? 'WIDE PADDLE!' : 'MULTIBALL!';
+    const label = CUE_LABELS[type];
     const cue = this.add
       .text(
         CANVAS_WIDTH - HUD_MARGIN,
@@ -217,9 +260,9 @@ export class UIScene extends Phaser.Scene {
     });
   }
 
-  /** Hide the active wide-paddle countdown. */
-  private clearWidePaddleIndicator(): void {
-    this.widePaddleEndsAt = undefined;
+  /** Clear all active-effect countdowns (e.g. on a mid-effect restart). */
+  private clearActiveEffects(): void {
+    this.activeEffects.clear();
     this.powerUpText.setText('');
   }
 
@@ -334,8 +377,8 @@ export class UIScene extends Phaser.Scene {
     this.scoreText.setText(this.scoreLabel(0));
     this.centerScoreText.setText(this.scoreLabel(0));
     this.nupText.setText(formatLivesIndicator(STARTING_LIVES));
-    // A restart mid-effect won't emit `powerup-expired`, so clear it here.
-    this.clearWidePaddleIndicator();
+    // A restart mid-effect won't emit `powerup-expired`, so clear them here.
+    this.clearActiveEffects();
 
     this.scene.get('GameScene').scene.restart();
   };
