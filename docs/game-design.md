@@ -28,7 +28,7 @@ Player moves a paddle to bounce a ball that destroys bricks. Clear all bricks in
 
 ## Scoring
 
-Points per destroyed brick are `(BRICK_ROWS − row) × 10` — the top row is worth the most, each row down 10 less, bottoming out at 10. With 8 rows:
+Base points per destroyed brick are `(BRICK_ROWS − row) × 10` — the top row is worth the most, each row down 10 less, bottoming out at 10. With 8 rows:
 
 | Row (top->bottom) | Points |
 |---|---|
@@ -40,6 +40,10 @@ Points per destroyed brick are `(BRICK_ROWS − row) × 10` — the top row is w
 | 6 | 30 |
 | 7 | 20 |
 | 8 | 10 |
+
+**Combo multiplier**: a combo is one uninterrupted run of brick destructions between paddle bounces. Each destroyed brick awards its base points × the current multiplier; the multiplier is the combo count capped at `COMBO_MULTIPLIER_MAX` (5) — the 1st brick of a run scores ×1, the 2nd ×2, … up to ×5, then it plateaus. The combo **resets to 0** on a paddle bounce, on a lost ball, and on clearing a level. Only a *destroying* hit counts: chipping a 2-HP hard brick (no destruction) neither advances nor resets the combo. Under multiball the combo is a single game-wide counter (any ball destroying any brick advances it; any ball touching the paddle resets it). A transient `×N` popup appears at the brick for multipliers ≥ ×2 (presentation only — no persistent HUD element, no effect on the deterministic score).
+
+**Lives-remaining bonus**: on the final-level Victory transition, the score gains `livesRemaining × LIVES_BONUS_PER_LIFE` (500 per life), awarded exactly once — only on a win, never on Game Over. Together the multiplier and bonus spread finisher scores by skill and survival so the high-score table is meaningful.
 
 ## High Scores
 
@@ -71,8 +75,9 @@ Points per destroyed brick are `(BRICK_ROWS − row) × 10` — the top row is w
 ## Lives
 
 - Start with 3
-- Ball lost: -1 life, ball resets on paddle, launch on input
+- Ball lost: -1 life, ball resets on paddle, launch on input; also resets the combo (see Scoring)
 - 0 lives: Game Over screen, restart with Space/click
+- Surviving with lives intact pays off: each life still held on Victory adds `LIVES_BONUS_PER_LIFE` (500) to the final score (see Scoring)
 
 ## Power-ups
 
