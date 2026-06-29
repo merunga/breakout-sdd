@@ -9,6 +9,7 @@ import {
   END_SCREEN_FADE_MS,
   END_TEXT_FONT_SIZE,
   END_TITLE_FONT_SIZE,
+  HIGH_SCORES_MAX,
   HUD_FONT_FAMILY,
   HUD_FONT_STYLE,
   HUD_LETTER_SPACING,
@@ -19,6 +20,7 @@ import {
   HUD_SHADOW_BLUR,
   HUD_SHADOW_COLOR,
   HUD_SHADOW_OFFSET,
+  INITIALS_LENGTH,
   POWERUP_CUE_MS,
   STARTING_LIVES,
   THEME,
@@ -31,6 +33,13 @@ import {
 } from '../config';
 import { toCssColor } from '../systems/color';
 import { formatLivesIndicator } from '../systems/lives';
+import {
+  insert,
+  loadHighScores,
+  qualifies,
+  saveHighScores,
+  type HighScoreTable,
+} from '../systems/highScores';
 
 /** Build a chunky retro HUD text style (asset-free: bold, spaced, shadowed). */
 function retroStyle(
@@ -102,12 +111,34 @@ const CUE_LABELS: Record<PowerUpType, string> = {
 export class UIScene extends Phaser.Scene {
   /** Top-left arcade `NUP` lives indicator. */
   private nupText!: Phaser.GameObjects.Text;
-  /** Top-center score readout (single green line, matching lives/level). */
+  /**
+   * Top-center readout showing the live score and the high score together on one
+   * centered line (`SCORE <n>   HI <m>`), matching the lives/level HUD style.
+   */
   private centerScoreText!: Phaser.GameObjects.Text;
+  /** Current live score, retained so the combined `SCORE`/`HI` line can be rebuilt. */
+  private currentScore = 0;
   /** Bottom-right active power-up indicator (one countdown line per effect). */
   private powerUpText!: Phaser.GameObjects.Text;
   /** Top-right current-level readout. */
   private levelText!: Phaser.GameObjects.Text;
+  /**
+   * In-memory high-score table — the source of truth after load. Loaded once in
+   * `create()` (UIScene persists across GameScene restarts) and updated when a
+   * qualifying run's initials are confirmed, so the HUD and welcome screen
+   * reflect freshly persisted scores without a page reload.
+   */
+  private highScores: HighScoreTable = [];
+  /** Initials-entry overlay, present only while awaiting initials for a qualifying run. */
+  private initialsOverlay: Phaser.GameObjects.Container | undefined;
+  /** The three-slot display inside the initials overlay (e.g. `A B _`). */
+  private initialsSlotsText: Phaser.GameObjects.Text | undefined;
+  /** Letters entered so far for the current initials prompt (0..`INITIALS_LENGTH`). */
+  private initialsInput = '';
+  /** The end screen to show once the initials prompt is confirmed/dismissed. */
+  private pendingEnd:
+    | { title: string; score: number; accentColor: number }
+    | undefined;
   private endScreen: Phaser.GameObjects.Container | undefined;
   /** Pause overlay container, present only while the game is paused. */
   private pausedOverlay: Phaser.GameObjects.Container | undefined;
@@ -128,6 +159,10 @@ export class UIScene extends Phaser.Scene {
   create(): void {
     this.activeEffects.clear();
 
+    // Load the persisted high-score table once; it is the source of truth for
+    // the HUD `HI` readout, the qualify check, and the welcome-screen list.
+    this.highScores = loadHighScores();
+
     // One green single-line row across the top: lives (left), score (center),
     // level (right).
     this.nupText = this.add
@@ -138,8 +173,10 @@ export class UIScene extends Phaser.Scene {
         NUP_STYLE,
       )
       .setOrigin(0, 0);
+    // Score and high score share one centered line: `SCORE <n>   HI <m>`.
+    this.currentScore = 0;
     this.centerScoreText = this.add
-      .text(CANVAS_WIDTH / 2, HUD_MARGIN, this.scoreLabel(0), NUP_STYLE)
+      .text(CANVAS_WIDTH / 2, HUD_MARGIN, this.scoreHudLabel(0), NUP_STYLE)
       .setOrigin(0.5, 0);
     this.levelText = this.add
       .text(
@@ -185,6 +222,7 @@ export class UIScene extends Phaser.Scene {
       game.events.off('powerup-expired', this.onPowerUpExpired, this);
       this.input.keyboard?.off('keydown-P', this.onPauseKey, this);
       this.input.keyboard?.off('keydown-ESC', this.onPauseKey, this);
+      this.input.keyboard?.off('keydown', this.onInitialsKey, this);
     });
 
     // Initial start only (UIScene persists across GameScene restarts, so this
@@ -208,18 +246,47 @@ export class UIScene extends Phaser.Scene {
     this.powerUpText.setText(lines.join('\n'));
   }
 
-  private scoreLabel(score: number): string {
-    return `SCORE ${score}`;
+  /** Combined centered HUD line: the live score next to the high score. */
+  private scoreHudLabel(score: number): string {
+    return `SCORE ${score}   HI ${this.bestScore()}`;
   }
 
   private levelLabel(level: number): string {
     return `LEVEL ${level}`;
   }
 
+  /** Highest persisted score, or 0 when the table is empty. */
+  private bestScore(): number {
+    return this.highScores[0]?.score ?? 0;
+  }
+
+  /**
+   * Welcome-screen high-score block: a "HIGH SCORES" heading followed by up to
+   * `HIGH_SCORES_MAX` `rank  initials  score` rows, or a single graceful line
+   * when the table is empty.
+   */
+  private highScoreLines(): string[] {
+    if (this.highScores.length === 0) {
+      return ['HIGH SCORES', 'No high scores yet'];
+    }
+    const entries = this.highScores.slice(0, HIGH_SCORES_MAX);
+    // Right-align the score column so every row is the same width; with the
+    // monospace HUD font, centering each line then keeps the columns aligned.
+    const scoreWidth = Math.max(
+      ...entries.map((entry) => String(entry.score).length),
+    );
+    const rows = entries.map(
+      (entry, i) =>
+        `${i + 1}  ${entry.initials}  ${String(entry.score).padStart(scoreWidth)}`,
+    );
+    return ['HIGH SCORES', ...rows];
+  }
+
   // Arrow properties: stable bound references so the same handler can be
   // removed on shutdown (and to satisfy @typescript-eslint/unbound-method).
   private readonly onScoreChanged = (payload: { score: number }): void => {
-    this.centerScoreText.setText(this.scoreLabel(payload.score));
+    this.currentScore = payload.score;
+    this.centerScoreText.setText(this.scoreHudLabel(payload.score));
   };
 
   private readonly onLivesChanged = (payload: { lives: number }): void => {
@@ -273,12 +340,29 @@ export class UIScene extends Phaser.Scene {
   }
 
   private readonly onGameOver = (payload: { score: number }): void => {
-    this.showEndScreen('GAME OVER', payload.score, THEME.danger);
+    this.handleGameEnd('GAME OVER', payload.score, THEME.danger);
   };
 
   private readonly onGameWon = (payload: { score: number }): void => {
-    this.showEndScreen('YOU WIN', payload.score, THEME.success);
+    this.handleGameEnd('YOU WIN', payload.score, THEME.success);
   };
+
+  /**
+   * End-of-run flow: a qualifying score prompts for initials first (the end
+   * screen follows on confirm); a non-qualifying score goes straight to the end
+   * screen.
+   */
+  private handleGameEnd(
+    title: string,
+    score: number,
+    accentColor: number,
+  ): void {
+    if (qualifies(this.highScores, score)) {
+      this.showInitialsEntry(title, score, accentColor);
+    } else {
+      this.showEndScreen(title, score, accentColor);
+    }
+  }
 
   /**
    * Update the HUD level readout and, on an advance (level > 1), show the
@@ -319,7 +403,7 @@ export class UIScene extends Phaser.Scene {
    * directions, so a single press never pauses and resumes at once.
    */
   private readonly onPauseKey = (): void => {
-    if (this.welcomeScreen || this.endScreen) {
+    if (this.welcomeScreen || this.endScreen || this.initialsOverlay) {
       return;
     }
     // While the restart confirmation is up, P/Esc must not toggle pause (that
@@ -438,6 +522,8 @@ export class UIScene extends Phaser.Scene {
       'Launch / fire: Space',
       'Pause: P or Esc',
       'Press Space or click to start',
+      '',
+      ...this.highScoreLines(),
     ]);
     this.scene.pause('GameScene');
     this.input.keyboard?.once('keydown-SPACE', this.startGame, this);
@@ -485,12 +571,19 @@ export class UIScene extends Phaser.Scene {
     const widest = Math.max(titleText.width, ...bodyTexts.map((t) => t.width));
     const panelWidth = Math.max(END_PANEL_WIDTH, widest + paddingX * 2);
     const panelX = centerX - panelWidth / 2;
-    const panelY = centerY - END_PANEL_HEIGHT / 2;
+
+    // Grow the panel height too, so a tall body (e.g. the welcome screen's
+    // high-score list) stays inside the box. `titleAllowance` reserves room for
+    // the title above the centered body block; the default height is the floor,
+    // so overlays whose body already fits are visually unchanged.
+    const bodyHeight = (lines.length - 1) * HUD_LINE_GAP;
+    const titleAllowance = 128;
+    const panelHeight = Math.max(END_PANEL_HEIGHT, bodyHeight + titleAllowance);
+    const panelY = centerY - panelHeight / 2;
 
     titleText.setY(panelY + 44);
-    // Center the body block vertically under the title (rather than letting it
-    // run toward the panel's bottom edge), nudged slightly below center.
-    const bodyHeight = (lines.length - 1) * HUD_LINE_GAP;
+    // Center the body block vertically on the canvas (nudged slightly below
+    // center), independent of the panel height.
     const bodyStartY = centerY - bodyHeight / 2 + 28;
     bodyTexts.forEach((t, i) => t.setY(bodyStartY + i * HUD_LINE_GAP));
 
@@ -511,7 +604,7 @@ export class UIScene extends Phaser.Scene {
       panelX,
       panelY,
       panelWidth,
-      END_PANEL_HEIGHT,
+      panelHeight,
       END_PANEL_RADIUS,
     );
     panel.lineStyle(3, accentColor, 1);
@@ -519,7 +612,7 @@ export class UIScene extends Phaser.Scene {
       panelX,
       panelY,
       panelWidth,
-      END_PANEL_HEIGHT,
+      panelHeight,
       END_PANEL_RADIUS,
     );
 
@@ -533,6 +626,192 @@ export class UIScene extends Phaser.Scene {
       ease: 'Quad.easeOut',
     });
     return container;
+  }
+
+  /**
+   * Show the initials-entry overlay for a qualifying run, before the end screen.
+   * Three slots are filled by typing A–Z; Backspace corrects; Enter or Space
+   * confirms once all three are filled. The end screen (`pendingEnd`) follows on
+   * confirm. Reuses the shared overlay-panel styling.
+   */
+  private showInitialsEntry(
+    title: string,
+    score: number,
+    accentColor: number,
+  ): void {
+    if (this.initialsOverlay) {
+      return;
+    }
+    this.initialsInput = '';
+    this.pendingEnd = { title, score, accentColor };
+
+    const centerX = CANVAS_WIDTH / 2;
+    const centerY = CANVAS_HEIGHT / 2;
+
+    // Same dimmed, accent-bordered panel styling as the end screen.
+    const dim = this.add
+      .rectangle(
+        0,
+        0,
+        CANVAS_WIDTH,
+        CANVAS_HEIGHT,
+        THEME.background,
+        END_SCREEN_DIM_ALPHA,
+      )
+      .setOrigin(0, 0);
+
+    // Create the texts first so the panel can size itself to the widest line.
+    const titleText = this.add
+      .text(
+        centerX,
+        centerY - 72,
+        title,
+        retroStyle(END_TITLE_FONT_SIZE, accentColor),
+      )
+      .setOrigin(0.5);
+    const subtitleText = this.add
+      .text(
+        centerX,
+        centerY - 28,
+        'NEW HIGH SCORE!',
+        retroStyle(END_TEXT_FONT_SIZE, THEME.text),
+      )
+      .setOrigin(0.5);
+    // Prominent three-slot display (e.g. `A _ _`).
+    this.initialsSlotsText = this.add
+      .text(
+        centerX,
+        centerY + 16,
+        this.slotsLabel(),
+        retroStyle(END_TITLE_FONT_SIZE, THEME.text),
+      )
+      .setOrigin(0.5);
+    const hintText = this.add
+      .text(
+        centerX,
+        centerY + 64,
+        'Type 3 letters · Backspace · Enter',
+        retroStyle(END_TEXT_FONT_SIZE, THEME.textMuted),
+      )
+      .setOrigin(0.5);
+
+    // Grow the panel width to fit the widest line (the hint), mirroring
+    // buildOverlayPanel, so no text overflows the frame.
+    const paddingX = 48;
+    const widest = Math.max(
+      titleText.width,
+      subtitleText.width,
+      this.initialsSlotsText.width,
+      hintText.width,
+    );
+    const panelWidth = Math.max(END_PANEL_WIDTH, widest + paddingX * 2);
+    const panel = this.add.graphics();
+    const panelX = centerX - panelWidth / 2;
+    const panelY = centerY - END_PANEL_HEIGHT / 2;
+    panel.fillStyle(THEME.surface, 1);
+    panel.fillRoundedRect(
+      panelX,
+      panelY,
+      panelWidth,
+      END_PANEL_HEIGHT,
+      END_PANEL_RADIUS,
+    );
+    panel.lineStyle(3, accentColor, 1);
+    panel.strokeRoundedRect(
+      panelX,
+      panelY,
+      panelWidth,
+      END_PANEL_HEIGHT,
+      END_PANEL_RADIUS,
+    );
+
+    this.initialsOverlay = this.add
+      .container(0, 0, [
+        dim,
+        panel,
+        titleText,
+        subtitleText,
+        this.initialsSlotsText,
+        hintText,
+      ])
+      .setAlpha(0);
+    this.tweens.add({
+      targets: this.initialsOverlay,
+      alpha: 1,
+      duration: END_SCREEN_FADE_MS,
+      ease: 'Quad.easeOut',
+    });
+
+    this.input.keyboard?.on('keydown', this.onInitialsKey, this);
+  }
+
+  /** The three slots rendered with `_` placeholders for unfilled positions. */
+  private slotsLabel(): string {
+    const slots: string[] = [];
+    for (let i = 0; i < INITIALS_LENGTH; i++) {
+      slots.push(this.initialsInput[i] ?? '_');
+    }
+    return slots.join(' ');
+  }
+
+  /**
+   * Initials-entry keyboard handler: A–Z fills the next slot, Backspace clears
+   * the last filled slot, Enter or Space confirm once all slots are filled.
+   * Letters past the third are ignored.
+   */
+  private readonly onInitialsKey = (event: KeyboardEvent): void => {
+    if (!this.initialsOverlay) {
+      return;
+    }
+    if (event.key === 'Backspace') {
+      this.initialsInput = this.initialsInput.slice(0, -1);
+      this.initialsSlotsText?.setText(this.slotsLabel());
+      return;
+    }
+    if (
+      (event.key === 'Enter' || event.key === ' ') &&
+      this.initialsInput.length === INITIALS_LENGTH
+    ) {
+      this.confirmInitials();
+      return;
+    }
+    if (this.initialsInput.length < INITIALS_LENGTH) {
+      const letter = event.key.toUpperCase();
+      if (/^[A-Z]$/.test(letter)) {
+        this.initialsInput += letter;
+        this.initialsSlotsText?.setText(this.slotsLabel());
+      }
+    }
+  };
+
+  /**
+   * Confirm the entered initials: insert and persist the entry, refresh the HUD
+   * `HI` readout, tear down the overlay, and show the pending end screen. The
+   * end screen's input is bound on the next tick so the confirming key press
+   * (Enter/Space) cannot cascade into its Space-to-restart listener.
+   */
+  private confirmInitials(): void {
+    const pending = this.pendingEnd;
+    if (!pending) {
+      return;
+    }
+    this.highScores = insert(this.highScores, {
+      initials: this.initialsInput,
+      score: pending.score,
+    });
+    saveHighScores(this.highScores);
+    // Refresh the combined HUD line so the new best shows immediately.
+    this.centerScoreText.setText(this.scoreHudLabel(this.currentScore));
+
+    this.input.keyboard?.off('keydown', this.onInitialsKey, this);
+    this.initialsOverlay?.destroy();
+    this.initialsOverlay = undefined;
+    this.initialsSlotsText = undefined;
+    this.pendingEnd = undefined;
+
+    this.time.delayedCall(0, () =>
+      this.showEndScreen(pending.title, pending.score, pending.accentColor),
+    );
   }
 
   /**
@@ -654,7 +933,11 @@ export class UIScene extends Phaser.Scene {
 
   /** Reset the HUD to a fresh game (level 1) and restart the gameplay scene. */
   private resetHudAndRestart(): void {
-    this.centerScoreText.setText(this.scoreLabel(0));
+    this.currentScore = 0;
+    // The combined line reflects both the reset score and any high score set
+    // during the finished run (in-memory table is current after a confirm),
+    // without a page reload.
+    this.centerScoreText.setText(this.scoreHudLabel(0));
     this.nupText.setText(formatLivesIndicator(STARTING_LIVES));
     this.levelText.setText(this.levelLabel(1));
     // A restart mid-effect won't emit `powerup-expired`, so clear them here.

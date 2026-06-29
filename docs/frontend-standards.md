@@ -67,7 +67,7 @@ The game's look is a **retro arcade** theme (Arkanoid-style) unified by a **hori
 - **Asset-free feedback.** "Juice" (brick-destroy particle bursts, paddle squash, ball-lost camera flash/shake, power-up HUD cue) is built with `Graphics`, runtime-generated particle textures, tweens, and camera effects — no image/font/bitmap-font assets. Every effect is time-boxed and self-cleaning (auto-destroyed emitters/tweens).
 - **Effects react to existing events/colliders** (`onBrickHit`/`brick-destroyed`, `onBallPaddle`, `ball-lost`, `powerup-collected`) — no new gameplay branches and **no new events** were added, so the Scene events table above is unchanged.
 - **Determinism guard.** Power-up drops are decided once at grid construction via `Math.random()` (`assignBrickPowerUps`). Visual randomness (e.g. particle spread) is Phaser-internal and runs only after construction, so it cannot shift drop outcomes; the stripe/vault rendering is fully deterministic and presentation code calls no `Math.random()` of its own. See `tests/systems/dropDeterminism.test.ts`.
-- **Layering still applies.** Pure, Phaser-free helpers (`systems/color.ts`, `systems/lives.ts`, `systems/stripes.ts`) are unit-tested; Phaser-coupled rendering/effects stay in scenes/objects (`objects/stripeRender.ts`).
+- **Layering still applies.** Pure, Phaser-free helpers (`systems/color.ts`, `systems/lives.ts`, `systems/stripes.ts`, `systems/highScores.ts`) are unit-tested; Phaser-coupled rendering/effects stay in scenes/objects (`objects/stripeRender.ts`). Browser-only APIs such as `localStorage` are reached through an injectable accessor (see `systems/highScores.ts`) so the pure module stays testable in the node test environment.
 
 ## Assets
 

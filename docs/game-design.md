@@ -41,6 +41,16 @@ Points per destroyed brick are `(BRICK_ROWS − row) × 10` — the top row is w
 | 7 | 20 |
 | 8 | 10 |
 
+## High Scores
+
+- A persistent top-`HIGH_SCORES_MAX` (5) table of `{ initials, score }` entries (sorted descending) is managed by the pure, Phaser-free `src/systems/highScores.ts` module (unit-tested). Initials are exactly `INITIALS_LENGTH` (3) uppercase A–Z characters.
+- **Qualifying**: a score qualifies when the table is not yet full or when it strictly beats the lowest entry. **Insert** adds the entry, re-sorts descending, and clamps to 5; on a score tie, existing entries keep the higher rank.
+- **Persistence**: the table is stored in `localStorage` under `HIGH_SCORES_STORAGE_KEY` (`spec-breaker:highscores`) as JSON, so scores survive restarts and sessions. Loading is total — a missing key, corrupt JSON, or invalid entries fall back to an empty table without throwing; saving is best-effort (a write failure, e.g. private mode, is swallowed). Persistence runs through an injectable storage so the module is testable in the node test environment.
+- **HUD**: `UIScene` shows the current best as a `HI <score>` readout directly beneath the live `SCORE`, reusing `retroStyle`/`THEME`. It updates immediately when a new high score is set.
+- **Initials entry**: on Game Over and on Victory, if the final score qualifies, an initials-entry overlay appears **before** the restart prompt — three slots filled by typing A–Z, Backspace to correct, Enter or Space to confirm once all three are filled. Confirming inserts and persists the entry and updates the HUD; a non-qualifying run goes straight to the end screen. The end screen's restart input is bound on the next tick so the confirming key press does not also restart the game.
+- **Welcome screen**: lists the top 5 as `rank  initials  score` rows (e.g. `1  ABE  900`), reusing the overlay-panel styling; an empty table renders a graceful "No high scores yet" line. The shared overlay panel grows in height to fit the list.
+- All high-score state lives in `UIScene` (which persists across `GameScene` restarts), so the HUD and a freshly set best are reflected on restart without a page reload. `GameScene` and the scoring reducer are unchanged.
+
 ## Levels
 
 - The game runs `TOTAL_LEVELS` (10) levels in sequence, defined as pure data in `src/systems/levels.ts`.
@@ -54,7 +64,8 @@ Points per destroyed brick are `(BRICK_ROWS − row) × 10` — the top row is w
 
 - Move: left/right arrows or mouse. Launch/fire: Space.
 - **Pause/resume**: `P` or `Esc` toggles pause. Pausing freezes gameplay — physics, ball/paddle motion, and power-up effect countdowns — and shows a "PAUSED" overlay; the same keys resume with effects retaining their remaining time. The overlay also has a RESTART button; activating it asks for confirmation (the current run will be lost) before restarting from level 1 — CONFIRM restarts, CANCEL returns to the paused overlay with the run intact. Space never pauses. Pause is ignored on end screens and on the welcome screen.
-- **Welcome screen**: on initial start, a welcome screen (end-screen panel styling) lists the controls and the clear-all-levels objective; Space or click dismisses it and begins play. It is shown only at initial start, not between levels or on restart.
+- **Welcome screen**: on initial start, a welcome screen (end-screen panel styling) lists the controls, the clear-all-levels objective, and the top-5 high scores; Space or click dismisses it and begins play. It is shown only at initial start, not between levels or on restart.
+- **Initials entry**: when a finished run qualifies for the high-score table, an initials-entry overlay precedes the end screen — type three A–Z letters, Backspace corrects, Enter or Space confirms (see High Scores).
 - **Developer shortcut (not a player control)**: pressing `Shift`+`L` during play completes the current level via the normal completion path (advance to the next level, or Victory after level 10), for walking the whole progression during QA. It is intentionally undocumented in the in-game controls and does nothing while paused or on the welcome/end screens.
 
 ## Lives
@@ -92,7 +103,7 @@ Points per destroyed brick are `(BRICK_ROWS − row) × 10` — the top row is w
 |---|---|
 | \`BootScene\` | Asset loading |
 | \`GameScene\` | Gameplay, physics, collisions |
-| \`UIScene\` | HUD (score, lives, active power-up), overlays (game over, win) |
+| \`UIScene\` | HUD (score, lives, level, high score, active power-up), overlays (welcome with high-score list, pause, initials entry, game over, win) |
 
 ## Canvas
 

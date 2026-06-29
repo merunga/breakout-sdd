@@ -6,6 +6,9 @@ import {
   BRICK_HEIGHT,
   BRICK_ROW_COLORS,
   BRICK_WIDTH,
+  HIGH_SCORES_MAX,
+  HIGH_SCORES_STORAGE_KEY,
+  INITIALS_LENGTH,
   PADDLE_COLOR,
   PADDLE_HEIGHT,
   PADDLE_WIDTH,
@@ -46,5 +49,13 @@ describe('theme derivation', () => {
   it('keeps eight visually distinct brick rows', () => {
     expect(BRICK_ROW_COLORS).toHaveLength(8);
     expect(new Set(BRICK_ROW_COLORS).size).toBe(8);
+  });
+});
+
+describe('high-score constants', () => {
+  it('defines the namespaced storage key, table size, and initials length', () => {
+    expect(HIGH_SCORES_STORAGE_KEY).toBe('spec-breaker:highscores');
+    expect(HIGH_SCORES_MAX).toBe(5);
+    expect(INITIALS_LENGTH).toBe(3);
   });
 });

@@ -146,6 +146,18 @@ export const STARTING_LIVES = 3;
 export const TOTAL_LEVELS = 10;
 
 /**
+ * Namespaced `localStorage` key under which the persistent high-score table is
+ * stored as JSON. See docs/game-design.md (High Scores).
+ */
+export const HIGH_SCORES_STORAGE_KEY = 'spec-breaker:highscores';
+
+/** Number of entries kept in the high-score table (top N). */
+export const HIGH_SCORES_MAX = 5;
+
+/** Number of characters in a high-score initials entry (uppercase A–Z). */
+export const INITIALS_LENGTH = 3;
+
+/**
  * Per-level increment (pixels per second) added to the ball's starting speed:
  * level 1 starts at `BALL_SPEED`, each later level a little faster, clamped to
  * `BALL_SPEED_MAX`. The in-level per-row ramp is separate. See docs/game-design.md.
