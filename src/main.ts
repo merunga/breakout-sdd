@@ -37,3 +37,13 @@ const game = new Phaser.Game(config);
 if (import.meta.env.DEV) {
   (window as unknown as { game: Phaser.Game }).game = game;
 }
+
+// HMR safety: destroy the running game before this module re-executes on a hot
+// update. Without this, each edit would stack another live Phaser.Game (and a
+// second UIScene listening to the keyboard), so one keypress would be handled
+// by every stale instance — e.g. a confirmed high score saved many times.
+if (import.meta.hot) {
+  import.meta.hot.dispose(() => {
+    game.destroy(true);
+  });
+}

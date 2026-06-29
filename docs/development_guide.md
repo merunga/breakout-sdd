@@ -36,6 +36,10 @@ npm run dev
 The game is served at `http://localhost:5173` (Vite default) and renders an 800x600 canvas
 scaled to fit (Phaser `Scale.FIT`).
 
+`main.ts` disposes the running `Phaser.Game` on hot update (`import.meta.hot.dispose`), so
+editing during `npm run dev` replaces the game cleanly instead of stacking multiple live
+instances (which would otherwise double-handle input and game state).
+
 ## 3. Build
 
 ```bash
