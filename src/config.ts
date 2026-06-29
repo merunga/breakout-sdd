@@ -32,10 +32,14 @@ export const THEME = {
   /** Muted/secondary text. */
   textMuted: 0x9a9ab0,
   /**
-   * Brick row colors, top to bottom — a bright saturated retro set (five
-   * visually distinct rows): red, orange, yellow, green, cyan.
+   * Brick row colors, top to bottom — a bright saturated retro set (eight
+   * visually distinct rows): red, orange, yellow, green, cyan, blue, violet,
+   * magenta. Tall levels (up to 8 rows) use the full ramp.
    */
-  brickRows: [0xff3b54, 0xff8a2b, 0xffd23b, 0x3bd96b, 0x3bc4ff],
+  brickRows: [
+    0xff3b54, 0xff8a2b, 0xffd23b, 0x3bd96b, 0x3bc4ff, 0x3b6bff, 0x9b5bff,
+    0xff3bd9,
+  ],
   /** Paddle fill. */
   paddle: 0xf0f0f5,
   /** Ball fill. */
@@ -93,7 +97,7 @@ export const BALL_SPEED_ROW_INCREMENT = 0.05;
 
 /** Brick grid dimensions (columns x rows). See docs/game-design.md. */
 export const BRICK_COLS = 8;
-export const BRICK_ROWS = 5;
+export const BRICK_ROWS = 8;
 
 /** Brick cell dimensions (pixels). */
 export const BRICK_WIDTH = 72;
@@ -125,19 +129,40 @@ export const HARD_BRICK_ROWS: readonly number[] = [0];
 export const BRICK_ROW_COLORS = THEME.brickRows;
 
 /**
- * Point value awarded per destroyed brick, indexed by row (top to bottom).
- * See docs/game-design.md scoring table.
+ * Point value awarded per destroyed brick, indexed by row (top to bottom):
+ * `(BRICK_ROWS - row) * 10`, so the top row is worth the most and each row down
+ * is worth 10 less, bottoming out at 10. With `BRICK_ROWS` = 8 this is
+ * 80, 70, 60, 50, 40, 30, 20, 10. See docs/game-design.md scoring table.
  */
-export const BRICK_ROW_POINTS = [
-  50, // row 1 (top)
-  40, // row 2
-  30, // row 3
-  20, // row 4
-  10, // row 5 (bottom)
-] as const;
+export const BRICK_ROW_POINTS: readonly number[] = Array.from(
+  { length: BRICK_ROWS },
+  (_, row) => (BRICK_ROWS - row) * 10,
+);
 
 /** Number of lives the player starts with. See docs/game-design.md. */
 export const STARTING_LIVES = 3;
+
+/** Total number of levels in the progression. See docs/game-design.md. */
+export const TOTAL_LEVELS = 10;
+
+/**
+ * Per-level increment (pixels per second) added to the ball's starting speed:
+ * level 1 starts at `BALL_SPEED`, each later level a little faster, clamped to
+ * `BALL_SPEED_MAX`. The in-level per-row ramp is separate. See docs/game-design.md.
+ */
+export const LEVEL_BALL_SPEED_STEP = 15;
+
+/**
+ * Level (1-based) that is guaranteed to hide a multiball power-up, so the player
+ * reliably meets multiball during the run. Not level 1. See docs/game-design.md.
+ */
+export const MULTIBALL_LEVEL = 2;
+
+/**
+ * Keyboard keys that toggle pause/resume (`P` or `Esc`). The spacebar is left
+ * for launch/fire and never pauses. See docs/game-design.md.
+ */
+export const PAUSE_KEYS = ['P', 'ESC'] as const;
 
 /** Power-up type identifiers. See docs/game-design.md. */
 export type PowerUpType =
@@ -160,6 +185,34 @@ export interface PowerUpDescriptor {
 
 /** Probability that a destroyed brick drops a power-up (0..1). */
 export const POWERUP_DROP_CHANCE = 0.25;
+
+/**
+ * Earliest level (1-based) at which the extra-life power-up can appear. Below
+ * this level it is excluded from the drop pool entirely. See docs/game-design.md.
+ */
+export const EXTRA_LIFE_MIN_LEVEL = 3;
+
+/** Maximum extra-life power-ups that may be hidden in a single level. */
+export const EXTRA_LIFE_MAX_PER_LEVEL = 1;
+
+/**
+ * Per-level cap on the total number of hidden power-ups (across all types).
+ * Level 1 allows `MAX_POWERUPS_LEVEL_1`; each later level adds
+ * `MAX_POWERUPS_LEVEL_STEP`, rounded to an integer (2, 3, 4, 6, 7, 8, 9, 10,
+ * 12, 13 for levels 1–10). It is an upper bound only — drops stay chance-based.
+ * See docs/game-design.md.
+ */
+export const MAX_POWERUPS_LEVEL_1 = 2;
+export const MAX_POWERUPS_LEVEL_STEP = 1.2;
+
+/**
+ * "Offensive" power-ups: at least one of these SHALL appear in any level that
+ * hides power-ups, so the player always gets a progression-helping one.
+ */
+export const PREFERRED_POWERUP_TYPES: readonly PowerUpType[] = [
+  'multiball',
+  'laser',
+];
 
 /** Falling speed of a dropped power-up (pixels per second). */
 export const POWERUP_FALL_SPEED = 160;
