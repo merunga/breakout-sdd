@@ -64,6 +64,10 @@ export class Ball extends Phaser.GameObjects.Arc {
   configureBody(): void {
     this.body.setAllowGravity(false);
     this.body.setCollideWorldBounds(true);
+    // Emit a `worldbounds` event on each wall rebound so the scene can play a
+    // bounce sound. The bottom edge does not collide (see below), so this only
+    // fires for the top/left/right walls.
+    this.body.onWorldBounds = true;
     this.body.setBounce(1, 1);
     // The bottom world edge does not bounce the ball (loss is detected by the
     // scene); that is configured on the world via setBoundsCollision, not here.
